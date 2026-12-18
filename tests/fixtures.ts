@@ -15,6 +15,10 @@ export interface SeededProject {
   upload: (runs: readonly SeedRun[]) => Promise<void>;
   /** Posts one run with no Authorization header and returns the raw response. */
   uploadWithoutAuth: (run: SeedRun) => Promise<APIResponse>;
+  /** Posts one run with the given Authorization header value and returns the raw response. */
+  uploadWithAuthorization: (run: SeedRun, authorization: string) => Promise<APIResponse>;
+  /** Posts one run with a valid token and the given Content-Type, and returns the raw response. */
+  uploadWithContentType: (run: SeedRun, contentType: string) => Promise<APIResponse>;
 }
 
 export interface Seed {
@@ -56,7 +60,7 @@ export const test = base.extend<Fixtures>({
         const project = { name: name ?? `${caseId} ${id}`, slug: projectSlug(caseId, id), token: projectToken() };
         await registerProject(command, project);
         const ingest = new IngestApi(request, project.token);
-        return { slug: project.slug, name: project.name, upload: (runs) => ingest.uploadAll(runs), uploadWithoutAuth: (run) => ingest.uploadResponse(run, null) };
+        return { slug: project.slug, name: project.name, upload: (runs) => ingest.uploadAll(runs), uploadWithoutAuth: (run) => ingest.uploadResponse(run, null), uploadWithAuthorization: (run, authorization) => ingest.uploadResponse(run, authorization), uploadWithContentType: (run, contentType) => ingest.uploadResponse(run, `Bearer ${project.token}`, contentType) };
       },
     });
   },

@@ -47,6 +47,8 @@ export const mixedCaseProjectNames = (): [string, string, string] => {
   return [`Zeta ${id}`, `alpha ${id}`, `Beta ${id}`];
 };
 
+/** A token no project has, as named in TC-INGEST-003 (REQ-INGEST-001). */
+export const WRONG_TOKEN = "wrong-token-0000000000000000000000";
 /**
  * Controls that both the web and the mobile app have, by their shared id (TC-MOB-008). REQ-MOB-004
  * does not list them, so this is the mapping the test assumes: the project filter, the list of
