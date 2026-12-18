@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { test as base, type APIResponse } from "@playwright/test";
 import { IngestApi } from "../src/api/ingest-api.ts";
 import { ReadApi } from "../src/api/read-api.ts";
 import { projectToken, shortId } from "../src/data/test-data.ts";
@@ -13,6 +13,8 @@ export interface SeededProject {
   slug: string;
   name: string;
   upload: (runs: readonly SeedRun[]) => Promise<void>;
+  /** Posts one run with no Authorization header and returns the raw response. */
+  uploadWithoutAuth: (run: SeedRun) => Promise<APIResponse>;
 }
 
 export interface Seed {
@@ -54,7 +56,7 @@ export const test = base.extend<Fixtures>({
         const project = { name: name ?? `${caseId} ${id}`, slug: projectSlug(caseId, id), token: projectToken() };
         await registerProject(command, project);
         const ingest = new IngestApi(request, project.token);
-        return { slug: project.slug, name: project.name, upload: (runs) => ingest.uploadAll(runs) };
+        return { slug: project.slug, name: project.name, upload: (runs) => ingest.uploadAll(runs), uploadWithoutAuth: (run) => ingest.uploadResponse(run, null) };
       },
     });
   },

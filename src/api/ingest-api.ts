@@ -1,4 +1,4 @@
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { z } from "zod";
 import { junitXml, type SeedRun } from "../lib/seed.ts";
 
@@ -11,17 +11,22 @@ export class IngestApi {
     private readonly token: string,
   ) {}
 
-  async upload(run: SeedRun): Promise<string> {
+  /** Raw upload response. `authorization: null` sends no Authorization header (REQ-INGEST-001). */
+  async uploadResponse(run: SeedRun, authorization: string | null = `Bearer ${this.token}`): Promise<APIResponse> {
     const query = new URLSearchParams({
       commit: run.commit,
       branch: run.branch,
       runUrl: run.runUrl,
       startedAt: run.startedAt.toISOString(),
     });
-    const response = await this.request.post(`/api/runs?${query.toString()}`, {
-      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/xml" },
+    return this.request.post(`/api/runs?${query.toString()}`, {
+      headers: { ...(authorization === null ? {} : { authorization }), "content-type": "application/xml" },
       data: junitXml(run.results),
     });
+  }
+
+  async upload(run: SeedRun): Promise<string> {
+    const response = await this.uploadResponse(run);
     if (response.status() !== 201) {
       throw new Error(`Seed upload returned ${response.status()}: ${await response.text()}`);
     }
