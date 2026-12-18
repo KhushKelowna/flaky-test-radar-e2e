@@ -1,0 +1,107 @@
+name: Mobile
+
+# Appium tests of the Expo app on an Android emulator (REQ-MOB-E2E-001 to 004). The app is built
+# from the commit in app-under-test.json and reads the live app's API, so the tests only read.
+on:
+  schedule:
+    - cron: "47 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/mobile/**"
+      - "src/mobile/**"
+      - "src/pages/mobile/**"
+      - "src/data/**"
+      - ".github/workflows/mobile.yml"
+      - ".github/scripts/run-android-tests.sh"
+      - "app-under-test.json"
+      - "playwright.config.ts"
+      - "package.json"
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BASE_URL: https://flaky-test-radar.vercel.app
+      ANDROID_APP: ${{ github.workspace }}/.app/mobile/android/app/build/outputs/apk/release/app-release.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Read the app commit
+        id: app
+        run: |
+          echo "repo=$(node -p "require('./app-under-test.json').repo")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./app-under-test.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.app.outputs.repo }}
+          ref: ${{ steps.app.outputs.commit }}
+          path: .app
+          persist-credentials: false
+
+      # REQ-MOB-E2E-002: a release APK, so the JavaScript is bundled and no Metro server is needed.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ steps.app.outputs.commit }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build the Android app
+        working-directory: .app/mobile
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          ls -la app/build/outputs/apk/release/
+
+      - run: npm ci
+      - name: Install the browser and Appium
+        run: |
+          npx playwright install --with-deps chromium
+          npm install -g appium@4.1.0
+          appium driver install uiautomator2@10.8.7
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Mobile tests on the Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/run-android-tests.sh
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-report
+          path: |
+            playwright-report/
+            reports/
+            appium.log
+          retention-days: 14

@@ -7,6 +7,10 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const baseURL = process.env.BASE_URL ?? "https://flaky-test-radar.vercel.app";
 const isCI = Boolean(process.env.CI);
+const chromium = {
+  ...devices["Desktop Chrome"],
+  launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+};
 
 export default defineConfig({
   testDir: "tests",
@@ -32,10 +36,17 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
-      },
+      testIgnore: "mobile/**",
+      use: chromium,
+    },
+    // Appium tests of the Expo app on an Android emulator (REQ-MOB-E2E-001). They need Appium and
+    // ANDROID_APP, so CI runs them in their own workflow with `--project android`.
+    {
+      name: "android",
+      testMatch: "mobile/**/*.spec.ts",
+      timeout: 240_000,
+      retries: isCI ? 1 : 0,
+      use: chromium,
     },
   ],
 });
