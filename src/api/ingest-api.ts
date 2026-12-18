@@ -12,7 +12,7 @@ export class IngestApi {
   ) {}
 
   /** Raw upload response. `authorization: null` sends no Authorization header (REQ-INGEST-001). */
-  async uploadResponse(run: SeedRun, authorization: string | null = `Bearer ${this.token}`): Promise<APIResponse> {
+  async uploadResponse(run: SeedRun, authorization: string | null = `Bearer ${this.token}`, contentType = "application/xml"): Promise<APIResponse> {
     const query = new URLSearchParams({
       commit: run.commit,
       branch: run.branch,
@@ -20,7 +20,7 @@ export class IngestApi {
       startedAt: run.startedAt.toISOString(),
     });
     return this.request.post(`/api/runs?${query.toString()}`, {
-      headers: { ...(authorization === null ? {} : { authorization }), "content-type": "application/xml" },
+      headers: { ...(authorization === null ? {} : { authorization }), "content-type": contentType },
       data: junitXml(run.results),
     });
   }

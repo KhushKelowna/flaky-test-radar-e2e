@@ -30,3 +30,16 @@ test("TC-INGEST-003: Upload with a wrong token returns 401", { tag: ["@P1"] }, a
   expect(response.status()).toBe(401);
   expect(await api.projectTests(project.slug)).toEqual([]);
 });
+
+test("TC-INGEST-010: Upload with Content-Type text/plain returns 415", { tag: ["@P2"] }, async ({ seed, api }) => {
+  // Seeds an empty project so "no run is stored" can be checked through the read API.
+  const project = await seed.project();
+  const subject = { suite: suiteName(), name: testName() };
+  const [run] = historyRuns(subject, ["passed"], { branch: "main", now: new Date(), ids: seedIds() });
+  if (!run) throw new Error("No seed run built");
+
+  const response = await project.uploadWithContentType(run, "text/plain");
+
+  expect(response.status()).toBe(415);
+  expect(await api.projectTests(project.slug)).toEqual([]);
+});
