@@ -62,7 +62,9 @@ test(
     await expect.poll(() => testDetailScreen.resultStrip.isDisplayed()).toBe(true);
     expect(await testDetailScreen.results.length).toBe(detail.history.length);
     await expect.poll(() => testDetailScreen.latestFailureRun.isDisplayed()).toBe(true);
-    expect(await testDetailScreen.latestFailure.getText()).toContain(detail.latestFailure?.message ?? "No failure message.");
+    // A card is a View, which has no text on Android, so look for the message's own text.
+    await expect(testDetailScreen.latestFailure.isDisplayed()).resolves.toBe(true);
+    expect(await testDetailScreen.showsText(detail.latestFailure?.message ?? "No failure message.")).toBe(true);
   },
 );
 

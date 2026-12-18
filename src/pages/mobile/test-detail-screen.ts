@@ -28,7 +28,8 @@ export class TestDetailScreen extends MobileScreen {
 
   /** Whether some text on screen is exactly this, for values that have no id (the label badge). */
   async showsText(text: string): Promise<boolean> {
-    return this.driver.$(`android=new UiSelector().text("${text}")`).isDisplayed();
+    const quoted = text.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+    return this.driver.$(`android=new UiSelector().text("${quoted}")`).isDisplayed();
   }
 
   async waitForLoaded(): Promise<void> {
