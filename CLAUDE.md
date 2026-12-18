@@ -66,7 +66,7 @@ PR and say why. CI runs the same check with `npm run guard`.
 ## Stack
 
 - TypeScript (strict, ES modules, `tsx`), Playwright Test, Vitest, ESLint, `yaml`, `zod`,
-  `webdriverio` (with Appium installed in CI only). Node 22+.
+  `webdriverio` (with Appium installed in CI only), `@axe-core/playwright` (accessibility checks). Node 22+.
 - The Playwright version in `package.json`, `Dockerfile` and `.github/workflows/` must match.
 - Pure logic goes in `src/lib/` with unit tests written first. Scripts in `scripts/` stay thin.
 - No `any`. Validate external input (YAML, API responses, hook input) with zod at the boundary.
