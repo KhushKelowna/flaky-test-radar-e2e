@@ -1,0 +1,62 @@
+# flaky-test-radar-e2e
+
+Playwright (web and API) and, later, Appium (mobile) automation for
+[Flaky Test Radar](https://github.com/KhushKelowna/flaky-test-radar), written with Claude Code.
+Tests automate the test cases designed in
+[spec-to-test-cases](https://github.com/KhushKelowna/spec-to-test-cases).
+
+## Source of truth
+
+- `cases/` is a copy of the test case YAML at the commit in `cases/SOURCE.json`. Never edit it by
+  hand. Change spec-to-test-cases, then run `npm run cases:sync -- <full-sha>`.
+- `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-CI`).
+  Update it first when tooling behaviour changes, and reference the IDs in unit test names.
+- The app's requirements (`REQ-DASH-…`, `REQ-MOB-…`) live in the app repo's `specs/`.
+
+## Writing a test
+
+- One Playwright test per test case. Title it `<case id>: <case title>` exactly, and tag it with the
+  case's priority plus `@smoke` if it is read-only and fast: `{ tag: ["@P1", "@smoke"] }`.
+  `npm run cases:check` enforces this.
+- Read the case's steps, expected results and assumptions before writing it. If the case cannot be
+  automated as written (for example it seeds data that the target cannot take), adapt it, say how in
+  a comment, and mention it in the PR. Never change what the case expects.
+- Locators live in page objects in `src/pages/` and use `data-testid` (`getByTestId`). Tests use
+  the fixtures in `tests/fixtures.ts`, never `page.locator` or `page.getBy…`.
+- Test data comes from `src/data/` or from the app's read API (`src/api/read-api.ts`).
+- Use web-first assertions and waits on locators or responses. Never a hard wait.
+- Smoke tests run against the live app, so they only read. Never upload to the live app from a test.
+
+## Guardrails
+
+A `PreToolUse` hook in `.claude/settings.json` blocks edits that add hard waits, `.skip`/`.only`/
+`.fixme`, hard-coded test data or raw locators in tests (REQ-GUARD). Do not work around it: if a
+rule blocks something legitimate, change `docs/requirements.md` and `src/lib/guardrails.ts` in a
+PR and say why. CI runs the same check with `npm run guard`.
+
+## Stack
+
+- TypeScript (strict, ES modules, `tsx`), Playwright Test, Vitest, ESLint, `yaml`, `zod`. Node 22+.
+- The Playwright version in `package.json`, `Dockerfile` and `.github/workflows/` must match.
+- Pure logic goes in `src/lib/` with unit tests written first. Scripts in `scripts/` stay thin.
+- No `any`. Validate external input (YAML, API responses, hook input) with zod at the boundary.
+
+## Commands
+
+- `npm run lint` / `npm run typecheck` / `npm test` / `npm run guard` / `npm run cases:check`
+- `npm run e2e:smoke` runs the smoke tests against `BASE_URL` (default: the live app).
+- `CHROMIUM_PATH=/path/to/chrome` uses a local Chromium instead of `npx playwright install`.
+- Run all of the checks before every commit. CI runs all of them.
+- Never merge with CI red or still running.
+
+## Git workflow
+
+- One milestone per branch (`milestone-N/<topic>`) and PR. Small Conventional Commits
+  (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `ci:`). Keep the `Co-Authored-By: Claude` trailer.
+- PR descriptions list the test case and requirement IDs covered and how the change was verified.
+
+## Where Claude should ask instead of guessing
+
+- Relaxing a guardrail, or any test that writes to the live app.
+- New dependencies beyond the stack above.
+- Anything that would put real company data, tests or code in this repo. Everything is synthetic.
