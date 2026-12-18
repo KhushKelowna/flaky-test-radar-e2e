@@ -1,6 +1,6 @@
 # flaky-test-radar-e2e
 
-Playwright (web and API) and, later, Appium (mobile) automation for
+Playwright (web and API) and Appium (mobile) automation for
 [Flaky Test Radar](https://github.com/KhushKelowna/flaky-test-radar), written with Claude Code.
 Tests automate the test cases designed in
 [spec-to-test-cases](https://github.com/KhushKelowna/spec-to-test-cases).
@@ -9,7 +9,7 @@ Tests automate the test cases designed in
 
 - `cases/` is a copy of the test case YAML at the commit in `cases/SOURCE.json`. Never edit it by
   hand. Change spec-to-test-cases, then run `npm run cases:sync -- <full-sha>`.
-- `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-SEED`, `REQ-CI`).
+- `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-SEED`, `REQ-AUTO`, `REQ-HEAL`, `REQ-MOB-E2E`, `REQ-CI`).
   Update it first when tooling behaviour changes, and reference the IDs in unit test names.
 - `app-under-test.json` pins the app commit the regression suite builds and tests.
 - The app's requirements (`REQ-DASH-…`, `REQ-MOB-…`) live in the app repo's `specs/`.
@@ -32,6 +32,13 @@ Tests automate the test cases designed in
   (for example 3 flips in 20 commits is 15%), using the app's score rules in its `specs/`.
 - When a test fails against the app, find out whether the test or the app is wrong before changing
   anything. A real app defect is fixed in the app repo, then `app-under-test.json` moves to the fix.
+
+## Mobile tests
+
+- `tests/mobile/` runs as the Playwright project `android` (Appium + WebdriverIO, `src/mobile/`).
+  Screen objects live in `src/pages/mobile/` and find elements by resource-id (React Native
+  `testID`). One test at a time on one emulator. CI runs them in `.github/workflows/mobile.yml`.
+- Other jobs run `--project chromium`, or `--grep` tags that only web tests have.
 
 ## Automation PRs
 
@@ -58,7 +65,8 @@ PR and say why. CI runs the same check with `npm run guard`.
 
 ## Stack
 
-- TypeScript (strict, ES modules, `tsx`), Playwright Test, Vitest, ESLint, `yaml`, `zod`. Node 22+.
+- TypeScript (strict, ES modules, `tsx`), Playwright Test, Vitest, ESLint, `yaml`, `zod`,
+  `webdriverio` (with Appium installed in CI only). Node 22+.
 - The Playwright version in `package.json`, `Dockerfile` and `.github/workflows/` must match.
 - Pure logic goes in `src/lib/` with unit tests written first. Scripts in `scripts/` stay thin.
 - No `any`. Validate external input (YAML, API responses, hook input) with zod at the boundary.
