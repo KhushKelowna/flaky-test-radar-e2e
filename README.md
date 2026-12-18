@@ -53,8 +53,10 @@ issue "Automate TC-INGEST-002"  ──label `automate`──▶  workflow  ─�
    [Claude Code GitHub Action](https://github.com/anthropics/claude-code-action) on the owner's
    Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`, no API billing). Claude can read, edit and run the checks
    and Playwright, nothing else, and the guardrail hook still applies.
-5. The workflow re-runs every check and the new test itself, then opens the PR as the Claude GitHub
-   App so CI runs on it. A failure is reported on the issue instead.
+5. Claude opens the PR only through a read-only copy of
+   [`open-automate-pr.sh`](.github/scripts/open-automate-pr.sh), which re-runs every check and the
+   new test first, then pushes and opens the PR as the Claude GitHub App so CI runs on it. The
+   workflow then confirms the PR exists. A failure is reported on the issue instead.
 6. A human reviews and merges.
 
 ## Two suites

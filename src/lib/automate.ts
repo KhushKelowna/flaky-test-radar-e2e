@@ -57,7 +57,8 @@ ${stringify(testCase).trimEnd()}
   so in your summary: it may be an app defect.
 - Run \`npm run lint\`, \`npm run typecheck\`, \`npm test\`, \`npm run guard\`, \`npm run cases:check\` and
   \`npx playwright test --grep "${testCase.id}"\` before you finish.
-- Do not commit, push or open a pull request. The workflow does that after re-running the checks.
+- When everything passes, run the pull request script named in your prompt. It re-runs the checks,
+  then commits, pushes and opens the pull request. Never commit or push any other way.
 - End with a short summary: files changed, how the test seeds data, and any adaptation.
 `;
 }

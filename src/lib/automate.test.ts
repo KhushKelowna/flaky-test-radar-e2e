@@ -72,6 +72,7 @@ describe("renderBrief", () => {
     expect(brief).toContain('"TC-INGEST-001: Upload with a wrong token is rejected with 401"');
     expect(brief).toContain('tag: ["@P1"]');
     expect(brief).toContain("CLAUDE.md");
+    expect(brief).toContain("pull request script");
   });
 });
 

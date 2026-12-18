@@ -74,7 +74,20 @@ jobs:
       - name: Build and start the app under test
         uses: ./.github/actions/app-under-test
 
-      # REQ-AUTO-004, 007: Claude on the owner's plan, limited tools, no git or GitHub access.
+      # The PR is opened from inside Claude's session, by a copy of the script that Claude
+      # cannot edit, because the Claude App token is revoked when the action ends.
+      - name: Prepare the pull request script
+        env:
+          CASE_ID: ${{ steps.case.outputs.case_id }}
+          BRANCH: ${{ steps.case.outputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          sed -e "s|__CASE_ID__|$CASE_ID|" -e "s|__BRANCH__|$BRANCH|" -e "s|__ISSUE_NUMBER__|$ISSUE_NUMBER|" \
+              -e "s|__REPO__|$REPO|" -e "s|__RUN_URL__|$RUN_URL|" -e "s|__WORKSPACE__|$GITHUB_WORKSPACE|" \
+              .github/scripts/open-automate-pr.sh > "$RUNNER_TEMP/open-automate-pr.sh"
+          chmod 555 "$RUNNER_TEMP/open-automate-pr.sh"
+
+      # REQ-AUTO-004, 007: Claude on the owner's plan, limited tools, no direct git or GitHub access.
       - name: Claude writes the test
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -84,62 +97,25 @@ jobs:
             You are automating test case ${{ steps.case.outputs.case_id }} in this repository.
             Read reports/automate-brief.md and follow it exactly. The app under test is running at
             http://localhost:3000 and BASE_URL and RADAR_REGISTER_CMD are already set, so seeded
-            tests work. Do not commit, push or comment; the workflow does that.
+            tests work.
+            When every check passes, run `bash ${{ runner.temp }}/open-automate-pr.sh`. It re-runs
+            the checks, commits, pushes and opens the pull request. If it fails, fix the problem and
+            run it again. Do not commit, push or comment any other way.
           claude_args: >-
             --max-turns 60
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(npm run lint),Bash(npm run typecheck),Bash(npm test),Bash(npm run guard),Bash(npm run cases:check),Bash(npx playwright test:*),Bash(git status),Bash(git diff:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(npm run lint),Bash(npm run typecheck),Bash(npm test),Bash(npm run guard),Bash(npm run cases:check),Bash(npx playwright test:*),Bash(git status),Bash(git diff:*),Bash(bash ${{ runner.temp }}/open-automate-pr.sh)"
 
-      # REQ-AUTO-005: trust nothing Claude says; re-run every check ourselves.
-      - name: Check Claude's change
-        id: verify
+      # REQ-AUTO-005: trust nothing Claude says; check on GitHub that the PR exists.
+      - name: Check the pull request was opened
         env:
-          CASE_ID: ${{ steps.case.outputs.case_id }}
-        run: |
-          echo "Checks on Claude's change failed. See the run log." > reports/automate-problem.md
-          if [ -z "$(git status --porcelain -- tests src)" ]; then
-            echo "Claude made no change to tests/ or src/." > reports/automate-problem.md
-            exit 1
-          fi
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run guard
-          npm run cases:check
-          npx playwright test --grep "$CASE_ID" --reporter=list
-          if ! npx playwright test --list --grep "$CASE_ID" | grep -q "$CASE_ID:"; then
-            echo "No test titled $CASE_ID was found." > reports/automate-problem.md
-            exit 1
-          fi
-
-      - name: Open the pull request
-        env:
-          # The Claude App token, so CI runs on the new PR (a GITHUB_TOKEN PR would not start workflows).
-          GH_TOKEN: ${{ steps.claude.outputs.github_token || github.token }}
-          CASE_ID: ${{ steps.case.outputs.case_id }}
+          GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.case.outputs.branch }}
-          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
         run: |
-          git config user.name "claude[bot]"
-          git config user.email "noreply@anthropic.com"
-          git checkout -b "$BRANCH"
-          git add tests src
-          git commit -m "test: automate $CASE_ID (#$ISSUE_NUMBER)" -m "Written by Claude Code from issue #$ISSUE_NUMBER in $RUN_URL" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$BRANCH"
-          {
-            echo "Automates **$CASE_ID**. Closes #$ISSUE_NUMBER."
-            echo
-            echo "Claude Code wrote this test from the case's YAML in the [automate workflow run]($RUN_URL)."
-            echo "Before opening this PR, the workflow re-ran lint, typecheck, unit tests, guard, cases:check and the new test against the app at \`app-under-test.json\`."
-            echo
-            echo "## Files"
-            git diff --stat HEAD~1 | sed 's/^/    /'
-            echo
-            echo "Review the test against the case: does it check what the case expects, and is any adaptation explained?"
-            echo
-            echo "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
-          } > reports/pr-body.md
-          gh api "repos/$REPO/pulls" -f title="test: automate $CASE_ID" -f head="$BRANCH" -f base=main -F body=@reports/pr-body.md --jq .html_url > reports/pr-url.txt
-          gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" -f body="Claude opened $(cat reports/pr-url.txt) for $CASE_ID."
+          echo "Claude finished without opening a pull request. See the run log." > reports/automate-problem.md
+          url="$(gh api "repos/${{ github.repository }}/pulls?head=$OWNER:$BRANCH&state=open" --jq '.[0].html_url // empty')"
+          test -n "$url"
+          echo "Pull request: $url"
 
       # REQ-AUTO-006: say what failed, on the issue.
       - name: Report a failure on the issue

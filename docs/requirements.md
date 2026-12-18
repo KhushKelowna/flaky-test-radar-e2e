@@ -73,12 +73,15 @@ Label a test case issue `automate` and Claude writes the Playwright test and ope
   rejected in review, is already automated, or has a level this suite cannot automate (`unit`,
   `mobile`).
 - **REQ-AUTO-004:** Claude gets a brief with the case's YAML and the repo's rules, runs against a
-  local copy of the app, and may only read, edit and write files and run the repo's checks and
-  Playwright. It cannot push, comment or open pull requests itself, and it has a turn limit.
-- **REQ-AUTO-005:** After Claude finishes, the workflow re-runs lint, typecheck, unit tests, guard,
-  `cases:check` and the new test against the local app. Only if all pass does it open a pull request
-  that names the case, closes the issue on merge, and is opened as the Claude GitHub App so CI runs on
-  it. A human reviews and merges every PR.
+  local copy of the app, and may only read, edit and write files, run the repo's checks and
+  Playwright, and run one pull request script that the workflow copied out of the repo (so Claude
+  cannot change it). It has no other way to push, comment or open pull requests, and it has a turn
+  limit.
+- **REQ-AUTO-005:** The pull request script re-runs lint, typecheck, unit tests, guard, `cases:check`
+  and the new test against the local app. Only if all pass does it push and open a pull request that
+  names the case, closes the issue on merge, and is opened as the Claude GitHub App so CI runs on it.
+  The workflow then checks on GitHub that the pull request exists. A human reviews and merges every
+  PR.
 - **REQ-AUTO-006:** If anything fails, the workflow comments on the issue with the step that failed
   and a link to the run, and opens no pull request.
 - **REQ-AUTO-007:** Claude authenticates with the `CLAUDE_CODE_OAUTH_TOKEN` secret (the owner's Claude
