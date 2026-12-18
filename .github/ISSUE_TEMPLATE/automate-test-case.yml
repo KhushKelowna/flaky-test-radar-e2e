@@ -1,0 +1,22 @@
+name: Automate a test case
+description: Ask Claude to write the Playwright test for one test case. The owner adds the `automate` label to start it.
+title: "Automate TC-"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pick a case from [`cases/`](../tree/main/cases) (levels `api`, `ui` or `e2e`) that is not automated yet.
+        `npm run cases:check` lists what is covered. When the repo owner adds the `automate` label, Claude
+        writes the test and opens a pull request.
+  - type: input
+    id: case
+    attributes:
+      label: Test case ID
+      placeholder: TC-INGEST-001
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: For the human reviewer. Claude does not read this field.

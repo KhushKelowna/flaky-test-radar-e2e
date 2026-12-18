@@ -1,0 +1,162 @@
+name: Automate a test case
+
+# Label an issue `automate` and Claude writes the Playwright test for its test case, then this
+# workflow re-checks the change and opens a pull request (REQ-AUTO-001 to 007).
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: automate-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  automate:
+    # REQ-AUTO-001: only the owner's label spends Claude's time.
+    if: github.event.label.name == 'automate' && github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: radar
+          POSTGRES_DB: radar_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U radar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://radar:radar@localhost:5432/radar_e2e
+      BASE_URL: http://localhost:3000
+      RADAR_REGISTER_CMD: npm --prefix .app run -s project:register --
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR is pushed with the Claude App token below, not this job's GITHUB_TOKEN.
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # REQ-AUTO-002, 003: only the case ID leaves the issue; refuse cases we cannot automate.
+      - name: Read the test case from the issue
+        id: case
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: npx tsx scripts/automate-issue.ts
+
+      - name: Check the Claude token is set
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "Add the CLAUDE_CODE_OAUTH_TOKEN secret (run \`claude setup-token\`)." > reports/automate-problem.md
+            exit 1
+          fi
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Build and start the app under test
+        uses: ./.github/actions/app-under-test
+
+      # REQ-AUTO-004, 007: Claude on the owner's plan, limited tools, no git or GitHub access.
+      - name: Claude writes the test
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are automating test case ${{ steps.case.outputs.case_id }} in this repository.
+            Read reports/automate-brief.md and follow it exactly. The app under test is running at
+            http://localhost:3000 and BASE_URL and RADAR_REGISTER_CMD are already set, so seeded
+            tests work. Do not commit, push or comment; the workflow does that.
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(npm run lint),Bash(npm run typecheck),Bash(npm test),Bash(npm run guard),Bash(npm run cases:check),Bash(npx playwright test:*),Bash(git status),Bash(git diff:*)"
+
+      # REQ-AUTO-005: trust nothing Claude says; re-run every check ourselves.
+      - name: Check Claude's change
+        id: verify
+        env:
+          CASE_ID: ${{ steps.case.outputs.case_id }}
+        run: |
+          echo "Checks on Claude's change failed. See the run log." > reports/automate-problem.md
+          if [ -z "$(git status --porcelain -- tests src)" ]; then
+            echo "Claude made no change to tests/ or src/." > reports/automate-problem.md
+            exit 1
+          fi
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run guard
+          npm run cases:check
+          npx playwright test --grep "$CASE_ID" --reporter=list
+          if ! npx playwright test --list --grep "$CASE_ID" | grep -q "$CASE_ID:"; then
+            echo "No test titled $CASE_ID was found." > reports/automate-problem.md
+            exit 1
+          fi
+
+      - name: Open the pull request
+        env:
+          # The Claude App token, so CI runs on the new PR (a GITHUB_TOKEN PR would not start workflows).
+          GH_TOKEN: ${{ steps.claude.outputs.github_token || github.token }}
+          CASE_ID: ${{ steps.case.outputs.case_id }}
+          BRANCH: ${{ steps.case.outputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name "claude[bot]"
+          git config user.email "noreply@anthropic.com"
+          git checkout -b "$BRANCH"
+          git add tests src
+          git commit -m "test: automate $CASE_ID (#$ISSUE_NUMBER)" -m "Written by Claude Code from issue #$ISSUE_NUMBER in $RUN_URL" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$BRANCH"
+          {
+            echo "Automates **$CASE_ID**. Closes #$ISSUE_NUMBER."
+            echo
+            echo "Claude Code wrote this test from the case's YAML in the [automate workflow run]($RUN_URL)."
+            echo "Before opening this PR, the workflow re-ran lint, typecheck, unit tests, guard, cases:check and the new test against the app at \`app-under-test.json\`."
+            echo
+            echo "## Files"
+            git diff --stat HEAD~1 | sed 's/^/    /'
+            echo
+            echo "Review the test against the case: does it check what the case expects, and is any adaptation explained?"
+            echo
+            echo "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+          } > reports/pr-body.md
+          gh api "repos/$REPO/pulls" -f title="test: automate $CASE_ID" -f head="$BRANCH" -f base=main -F body=@reports/pr-body.md --jq .html_url > reports/pr-url.txt
+          gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" -f body="Claude opened $(cat reports/pr-url.txt) for $CASE_ID."
+
+      # REQ-AUTO-006: say what failed, on the issue.
+      - name: Report a failure on the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          problem="$(cat reports/automate-problem.md 2>/dev/null || echo 'The workflow failed.')"
+          gh api "repos/${{ github.repository }}/issues/$ISSUE_NUMBER/comments" -f body="Could not automate this case: ${problem} [Workflow run]($RUN_URL)"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: automate-${{ github.event.issue.number }}
+          path: |
+            reports/
+            playwright-report/
+            app.log
+          retention-days: 14
