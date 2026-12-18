@@ -195,6 +195,7 @@ CI and a human. The mistakes worth knowing about:
 | Opened the automate PR in a workflow step after the Claude action | The action revokes its GitHub App token when it ends, so the push failed with "Invalid username or token". The issue comment then said the checks failed, which was wrong: they had passed | #8: Claude runs a read-only PR script inside its own session |
 | Pushed that branch to `https://github.com/...` | The action gives git the token only for origin's URL (`x-access-token@github.com`), so the second run had no credential. Found by reading the action's source and reproducing its credential helper locally | #9: push through `origin` |
 | Started two Appium sessions on one emulator | UiAutomator2 crashed, and the emulator step then waited an hour for the background Appium process | #13: one worker, and Appium stops on exit |
+| Read a card's text with `getText` on Android | A React Native card is a View, which has no text, so TC-MOB-004 got an empty string | Look for the message's own text |
 | Read the Android screen once to compare ids | Android lists only what is on screen, so ids below the fold were "missing" | Read before and after scrolling |
 | Wrote a guardrail regex for hard-coded test data | It also blocked `Array(49).fill("passed")`, which is not test data | A lookbehind, with tests written first |
 | Counted the page's interactive elements for TC-GEN-006 | Next.js keeps the previous route's DOM hidden, so hidden elements were counted twice | Count only visible elements |
