@@ -36,8 +36,9 @@ Tests automate the test cases designed in
 ## Automation PRs
 
 - `.github/workflows/automate.yml` runs Claude Code when the owner labels an issue `automate`. Claude
-  works from `reports/automate-brief.md` (built by `scripts/automate-issue.ts`) and must not commit,
-  push or comment; the workflow does that after re-running the checks.
+  works from `reports/automate-brief.md` (built by `scripts/automate-issue.ts`). It opens the PR only
+  through a read-only copy of `.github/scripts/open-automate-pr.sh`, which re-runs every check first.
+  That runs inside Claude's session because the action revokes the Claude App token when it ends.
 - Keep the prompt free of issue text: only the validated case ID goes in (REQ-AUTO-002).
 - The action uses `CLAUDE_CODE_OAUTH_TOKEN` (the owner's plan). Never switch it to an API key.
 
