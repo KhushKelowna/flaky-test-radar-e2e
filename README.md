@@ -1,7 +1,7 @@
 # flaky-test-radar-e2e
 
-Playwright automation for [Flaky Test Radar](https://flaky-test-radar.vercel.app), written and
-maintained with Claude Code. Every test automates a test case from
+Playwright and Appium automation for [Flaky Test Radar](https://flaky-test-radar.vercel.app),
+written and maintained with Claude Code. Every test automates a test case from
 [spec-to-test-cases](https://github.com/KhushKelowna/spec-to-test-cases), which traces back to a
 requirement line in the app's specs:
 
@@ -17,9 +17,9 @@ Part of an AI-first QA portfolio: [the app under test](https://github.com/KhushK
 | Path | What |
 | --- | --- |
 | `cases/` | Test cases synced from spec-to-test-cases at a pinned commit |
-| `tests/` | Playwright tests, one per test case (`tests/api`, `tests/web`) |
+| `tests/` | Playwright tests, one per test case (`tests/api`, `tests/web`, `tests/mobile` for Appium) |
 | `app-under-test.json` | The app commit the regression suite runs against |
-| `src/pages/` | Page objects. The only place locators live |
+| `src/pages/` | Page objects (and `src/pages/mobile/` screen objects). The only place locators live |
 | `src/api/` | Client for the app's read API, with zod-validated responses |
 | `src/data/` | Test data. Tests never hard-code values |
 | `src/lib/seed.ts` | Scenario builders: "11 tests scoring 5% to 55%" becomes JUnit uploads |
@@ -59,6 +59,12 @@ issue "Automate TC-INGEST-002"  ──label `automate`──▶  workflow  ─�
    workflow then confirms the PR exists. A failure is reported on the issue instead.
 6. A human reviews and merges.
 
+It works: issues #5, #6 and #7 became Claude's PRs
+[#10](https://github.com/KhushKelowna/flaky-test-radar-e2e/pull/10),
+[#12](https://github.com/KhushKelowna/flaky-test-radar-e2e/pull/12) and
+[#16](https://github.com/KhushKelowna/flaky-test-radar-e2e/pull/16) (TC-INGEST-002, 003 and 010),
+each in 5 to 7 turns, with green CI. It took three runs to get there; see "Where Claude got it wrong".
+
 ## Self-healing locators: the nightly run
 
 ```
@@ -80,6 +86,31 @@ nightly smoke vs live  ──fails──▶  which data-testids are gone?  ─�
 5. A human checks that each new id belongs to the element that does the same job, and merges.
 
 A green night never starts Claude, so it costs nothing.
+
+The demo was a real locator change: [flaky-test-radar#14](https://github.com/KhushKelowna/flaky-test-radar/pull/14)
+renamed the filter button's id from `filter-apply` to `filters-submit` and deployed. TC-DASH-017
+failed against the live app, the heal run ranked `filters-submit` first, and Claude opened
+[#15](https://github.com/KhushKelowna/flaky-test-radar-e2e/pull/15): one page object line plus the
+app pin. CI was green and it merged.
+
+## Mobile: Appium on an Android emulator
+
+The Expo app is tested with Appium (UiAutomator2) driven by WebdriverIO, from Playwright Test as a
+second project, `android`. So mobile tests use the same `TC-…` titles, tags, read API client and
+`cases:check` as the web tests (TC-MOB-001, 002, 004, 008).
+
+- React Native exposes `testID` as the Android resource-id, so screen objects in
+  `src/pages/mobile/` find elements by the same ids as the web's `data-testid` (REQ-MOB-004).
+- [`mobile.yml`](.github/workflows/mobile.yml) builds a release APK from the app at
+  `app-under-test.json` (Expo prebuild and Gradle, about 10 minutes), boots an API 34 emulator and
+  runs the tests nightly and on PRs that touch the mobile suite. The app reads the live API, so the
+  tests only read.
+
+```bash
+npm install -g appium && appium driver install uiautomator2
+appium &                                   # with an emulator or device connected
+ANDROID_APP=/path/to/app-release.apk npm run e2e:android
+```
 
 ## Two suites
 
@@ -125,11 +156,56 @@ in [flaky-test-radar#13](https://github.com/KhushKelowna/flaky-test-radar/pull/1
 | TC-GEN-005 | The dashboard's home link had no `data-testid` |
 | TC-MOB-009 | Project order depended on the database collation (`alpha` after `Zeta`) |
 
+## How this was built with Claude Code
+
+Everything here was written in Claude Code sessions, one milestone per pull request, reviewed and
+merged by a human:
+
+| Milestone | Pull requests |
+| --- | --- |
+| 1. Scaffold, guardrail hook, Docker, smoke tests against the live app | #1 |
+| 2. Regression suite against the app in Docker, results to the radar | #2, #3 |
+| 3. Label an issue `automate`, Claude opens a PR with the test | #4, #8, #9 |
+| 4. Nightly live run and self-healing locator PRs | #11, #15 |
+| 5. Appium suite for the Expo app on Android | #13 |
+| 6. This README | this PR |
+
+What made it work:
+
+- **Rules in the repo, not in the prompt.** [CLAUDE.md](CLAUDE.md) holds the conventions, and
+  [docs/requirements.md](docs/requirements.md) gives every tooling behaviour an ID that unit tests
+  name. Claude reads both at the start of every session, including the ones in GitHub Actions.
+- **Hooks that say no.** A `PreToolUse` hook rejects a bad test before it is written, and CI runs
+  the same rules, so a guardrail is code, not a request.
+- **Traceability end to end.** App requirement, then a test case in spec-to-test-cases, then a test
+  titled with that case's ID. `cases:check` fails CI if a test traces to nothing.
+- **Claude in CI with narrow tools.** The automate and heal workflows give Claude a brief, a short
+  list of allowed tools, a turn limit and one read-only script that re-checks everything and opens
+  the PR. Claude never gets a free hand with git or GitHub, and only the owner's label starts it.
+- **No API bill.** The action runs on the owner's Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`), and a
+  green night never starts Claude at all.
+
+## Where Claude got it wrong
+
+Claude Code wrote most of this, and it was wrong often enough that every change went through tests,
+CI and a human. The mistakes worth knowing about:
+
+| What Claude did | What happened | Fix |
+| --- | --- | --- |
+| Opened the automate PR in a workflow step after the Claude action | The action revokes its GitHub App token when it ends, so the push failed with "Invalid username or token". The issue comment then said the checks failed, which was wrong: they had passed | #8: Claude runs a read-only PR script inside its own session |
+| Pushed that branch to `https://github.com/...` | The action gives git the token only for origin's URL (`x-access-token@github.com`), so the second run had no credential. Found by reading the action's source and reproducing its credential helper locally | #9: push through `origin` |
+| Started two Appium sessions on one emulator | UiAutomator2 crashed, and the emulator step then waited an hour for the background Appium process | #13: one worker, and Appium stops on exit |
+| Read a card's text with `getText` on Android | A React Native card is a View, which has no text, so TC-MOB-004 got an empty string | Look for the message's own text |
+| Read the Android screen once to compare ids | Android lists only what is on screen, so ids below the fold were "missing" | Read before and after scrolling |
+| Wrote a guardrail regex for hard-coded test data | It also blocked `Array(49).fill("passed")`, which is not test data | A lookbehind, with tests written first |
+| Counted the page's interactive elements for TC-GEN-006 | Next.js keeps the previous route's DOM hidden, so hidden elements were counted twice | Count only visible elements |
+| Checked test tags from Playwright's JSON report | The JSON reporter drops the `@` from tags, so every tag looked wrong | Restore the `@` when reading the report |
+| Took the first regression failures for test bugs | Three were real app defects ("Bugs the suite found") | Fixed in the app, and the pin moved to the fix |
+| Pushed a CLAUDE.md fix after the PR had already merged | The fix missed the merge | A follow-up PR (#3). Now: never push to a merged branch |
+| Made the heal demo a real rename on the live app | Every open PR's smoke check went red until the heal PR merged | Expected for the demo, but in a real team the rename and the e2e change ship together |
+
 ## Roadmap
 
-1. Scaffold, guardrail hook, Docker, PR smoke tests against the live app
-2. Regression suite against the app in Docker, results uploaded to the radar
-3. Label a test case issue `automate` and Claude opens a PR with the test
-4. Nightly run; when a locator breaks, Claude opens a "heal" PR (done)
-5. Appium suite for the Expo app on an Android emulator
-6. How this was built with Claude Code, and where Claude got it wrong
+All six milestones are done. Next ideas: an accessibility check for TC-DASH-019 (needs
+`@axe-core/playwright`), automating the remaining test cases through `automate` issues, and an iOS
+run of the mobile suite (TC-MOB-003).

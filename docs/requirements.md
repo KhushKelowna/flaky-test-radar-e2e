@@ -111,6 +111,18 @@ updates the page objects. A human still reviews and merges it.
 - **REQ-HEAL-006:** Claude uses the `CLAUDE_CODE_OAUTH_TOKEN` secret, with a turn limit, and runs
   only when something is broken, so a green night costs nothing.
 
+## Mobile tests (`REQ-MOB-E2E`)
+
+- **REQ-MOB-E2E-001:** Mobile tests drive the Expo app on an Android emulator through Appium
+  (UiAutomator2) and WebdriverIO, from Playwright Test as the `android` project, so they follow the
+  same title, tag and traceability rules as the web tests.
+- **REQ-MOB-E2E-002:** The app under test is a release APK built from the commit in
+  `app-under-test.json`, so its JavaScript is bundled and no Metro server is needed.
+- **REQ-MOB-E2E-003:** Screen objects find elements by resource-id, which React Native sets from
+  `testID`, so mobile and web share ids. Tests run one at a time on one emulator.
+- **REQ-MOB-E2E-004:** The app reads the live app's API, so mobile tests only read. They run nightly
+  and on pull requests that change the mobile suite.
+
 ## CI (`REQ-CI`)
 
 - **REQ-CI-001:** Every pull request runs lint, typecheck, unit tests, `guard` and `cases:check`.
