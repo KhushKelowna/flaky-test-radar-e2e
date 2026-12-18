@@ -28,7 +28,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     env:
       BASE_URL: https://flaky-test-radar.vercel.app
       ANDROID_APP: ${{ github.workspace }}/.app/mobile/android/app/build/outputs/apk/release/app-release.apk

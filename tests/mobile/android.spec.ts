@@ -85,8 +85,10 @@ test(
     const mobileList = await flakyList.testIds();
     await flakyList.openTest(failed.testId);
     await testDetailScreen.waitForLoaded();
+    // Android lists only what is on screen, so read the ids before and after scrolling down.
+    const detailTop = await testDetailScreen.testIds();
     await testDetailScreen.latestFailureRun.waitForDisplayed();
-    const mobileDetail = await testDetailScreen.testIds();
+    const mobileDetail = [...new Set([...detailTop, ...(await testDetailScreen.testIds())])];
 
     for (const id of sharedControlIds.list) {
       expect.soft(webList, `web home page has ${id}`).toContain(id);
