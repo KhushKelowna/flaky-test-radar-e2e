@@ -59,6 +59,31 @@ The regression suite runs against a local copy of the app, so tests can create t
 - **REQ-SEED-006:** Before the suite runs against a local app, a baseline demo project is seeded so
   the smoke tests find data, as they do on the live app.
 
+## Automation PRs (`REQ-AUTO`)
+
+Label a test case issue `automate` and Claude writes the Playwright test and opens a pull request.
+
+- **REQ-AUTO-001:** The workflow runs only when the label is `automate` and the person who added it
+  is the repository owner. Anyone can open an issue on a public repo; only the owner can spend
+  Claude's time on it.
+- **REQ-AUTO-002:** The issue names exactly one test case ID, in the issue form's "Test case ID"
+  field or in the title. The workflow reads only that ID from the issue; the rest of the issue text
+  never reaches Claude's prompt.
+- **REQ-AUTO-003:** The workflow refuses, with a comment on the issue, a case that does not exist, was
+  rejected in review, is already automated, or has a level this suite cannot automate (`unit`,
+  `mobile`).
+- **REQ-AUTO-004:** Claude gets a brief with the case's YAML and the repo's rules, runs against a
+  local copy of the app, and may only read, edit and write files and run the repo's checks and
+  Playwright. It cannot push, comment or open pull requests itself, and it has a turn limit.
+- **REQ-AUTO-005:** After Claude finishes, the workflow re-runs lint, typecheck, unit tests, guard,
+  `cases:check` and the new test against the local app. Only if all pass does it open a pull request
+  that names the case, closes the issue on merge, and is opened as the Claude GitHub App so CI runs on
+  it. A human reviews and merges every PR.
+- **REQ-AUTO-006:** If anything fails, the workflow comments on the issue with the step that failed
+  and a link to the run, and opens no pull request.
+- **REQ-AUTO-007:** Claude authenticates with the `CLAUDE_CODE_OAUTH_TOKEN` secret (the owner's Claude
+  plan), never a pay-per-use API key.
+
 ## CI (`REQ-CI`)
 
 - **REQ-CI-001:** Every pull request runs lint, typecheck, unit tests, `guard` and `cases:check`.

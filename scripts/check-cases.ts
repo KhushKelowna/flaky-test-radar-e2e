@@ -2,17 +2,12 @@
  * Checks that every Playwright test automates exactly one known test case (REQ-CASE-003 to 007).
  * Lists the tests with `playwright test --list`, so no browser or network is needed.
  */
-import { execFileSync } from "node:child_process";
-import { checkAutomation, listedTests } from "../src/lib/cases.ts";
+import { checkAutomation } from "../src/lib/cases.ts";
+import { listPlaywrightTests } from "./list-tests.ts";
 import { loadCases } from "./load-cases.ts";
 
 async function main(): Promise<void> {
-  const output = execFileSync("npx", ["playwright", "test", "--list", "--reporter=json"], {
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  const tests = listedTests(JSON.parse(output));
-  const { problems, coverage } = checkAutomation(await loadCases(), tests);
+  const { problems, coverage } = checkAutomation(await loadCases(), listPlaywrightTests());
 
   for (const { area, automated, total } of coverage) {
     console.log(`${area.padEnd(8)} ${String(automated).padStart(3)} of ${total} cases automated`);
