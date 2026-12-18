@@ -10,8 +10,8 @@ Tests automate the test cases designed in
 - `cases/` is a copy of the test case YAML at the commit in `cases/SOURCE.json`. Never edit it by
   hand. Change spec-to-test-cases, then run `npm run cases:sync -- <full-sha>`.
 - `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-SEED`, `REQ-CI`).
-- `app-under-test.json` pins the app commit the regression suite builds and tests.
   Update it first when tooling behaviour changes, and reference the IDs in unit test names.
+- `app-under-test.json` pins the app commit the regression suite builds and tests.
 - The app's requirements (`REQ-DASH-…`, `REQ-MOB-…`) live in the app repo's `specs/`.
 
 ## Writing a test
