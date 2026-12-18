@@ -44,7 +44,7 @@ export class DashboardPage {
     this.filters = page.getByTestId("filters");
     this.projectFilter = page.getByTestId("filter-project");
     this.branchFilter = page.getByTestId("filter-branch");
-    this.applyFilters = page.getByTestId("filter-apply");
+    this.applyFilters = page.getByTestId("filters-submit");
     this.passRateChart = page.getByTestId("pass-rate-chart");
     this.chartPoints = this.passRateChart.locator("circle");
     this.chartLine = this.passRateChart.locator("path");
