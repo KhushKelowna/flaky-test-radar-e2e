@@ -46,3 +46,6 @@ export const mixedCaseProjectNames = (): [string, string, string] => {
   const id = shortId();
   return [`Zeta ${id}`, `alpha ${id}`, `Beta ${id}`];
 };
+
+/** A token no project has, as named in TC-INGEST-003 (REQ-INGEST-001). */
+export const WRONG_TOKEN = "wrong-token-0000000000000000000000";
