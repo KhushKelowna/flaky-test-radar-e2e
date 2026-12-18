@@ -59,6 +59,79 @@ jobs:
             reports/
           retention-days: 14
 
+  # REQ-CI-004: the whole suite against the app built at the pinned commit, with Postgres.
+  # Seeded tests create their own projects there, so nothing touches the live app.
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: radar
+          POSTGRES_DB: radar_e2e
+        options: >-
+          --health-cmd "pg_isready -U radar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://radar:radar@postgres:5432/radar_e2e
+      BASE_URL: http://localhost:3000
+      RADAR_REGISTER_CMD: npm --prefix .app run -s project:register --
+      NEXT_TELEMETRY_DISABLED: "1"
+      HAS_RADAR_TOKEN: ${{ secrets.FLAKY_RADAR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the pinned app commit
+        id: app
+        run: node -e 'const a = require("./app-under-test.json"); console.log(`repo=${a.repo}\ncommit=${a.commit}`)' >> "$GITHUB_OUTPUT"
+      - name: Check out the app under test
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.app.outputs.repo }}
+          ref: ${{ steps.app.outputs.commit }}
+          path: .app
+      - name: Build the app
+        working-directory: .app
+        run: |
+          npm ci
+          npm run db:deploy
+          npm run build
+      - name: Start the app
+        working-directory: .app
+        run: |
+          nohup npm start -- -p 3000 > ../app.log 2>&1 &
+          for i in $(seq 60); do
+            node -e "fetch('http://localhost:3000/api/projects').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))" && exit 0
+            sleep 2
+          done
+          cat ../app.log
+          exit 1
+      - run: npm ci
+      - name: Regression tests
+        run: npx playwright test
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-report
+          path: |
+            playwright-report/
+            reports/
+            app.log
+          retention-days: 14
+      # REQ-CI-005: let the radar track this suite's own flakiness.
+      - name: Upload results to Flaky Test Radar
+        if: ${{ !cancelled() && env.HAS_RADAR_TOKEN == 'true' }}
+        uses: KhushKelowna/flaky-test-radar@62095f2a43aab9243823aed7bd6da004463ba5d9
+        with:
+          token: ${{ secrets.FLAKY_RADAR_TOKEN }}
+          report: reports/results.json
+
   # The Dockerfile builds and finds every test, so local Docker runs match CI.
   docker:
     runs-on: ubuntu-latest

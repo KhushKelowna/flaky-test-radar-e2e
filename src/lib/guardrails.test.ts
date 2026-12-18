@@ -43,6 +43,14 @@ describe("hard-coded test data", () => {
     expect(rulesIn("await field.fill(data.projectSlug);\nawait select.selectOption(branch);")).toEqual([]);
   });
 
+  it("REQ-GUARD-003: allows Array.prototype.fill, which is not a form field", () => {
+    expect(rulesIn('const s = Array<SeedStatus>(49).fill("passed");\nconst t = Array(3).fill("x");')).toEqual([]);
+  });
+
+  it("REQ-GUARD-003: still flags a field fill after a call", () => {
+    expect(rulesIn('await form.field(2).fill("admin");')).toEqual(["REQ-GUARD-003"]);
+  });
+
   it("REQ-GUARD-003: flags an absolute URL", () => {
     expect(rulesIn('await page.goto("https://flaky-test-radar.vercel.app/dashboard");')).toEqual(["REQ-GUARD-003"]);
   });

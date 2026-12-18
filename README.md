@@ -18,9 +18,11 @@ Part of an AI-first QA portfolio: [the app under test](https://github.com/KhushK
 | --- | --- |
 | `cases/` | Test cases synced from spec-to-test-cases at a pinned commit |
 | `tests/` | Playwright tests, one per test case (`tests/api`, `tests/web`) |
+| `app-under-test.json` | The app commit the regression suite runs against |
 | `src/pages/` | Page objects. The only place locators live |
 | `src/api/` | Client for the app's read API, with zod-validated responses |
 | `src/data/` | Test data. Tests never hard-code values |
+| `src/lib/seed.ts` | Scenario builders: "11 tests scoring 5% to 55%" becomes JUnit uploads |
 | `src/lib/` | Guardrails and traceability checks, unit-tested with Vitest |
 | `.claude/` | Claude Code hook that blocks hard waits, skipped tests and hard-coded data |
 
@@ -36,6 +38,17 @@ test, and `npm run guard` stops anyone else in CI. See [docs/requirements.md](do
 | REQ-GUARD-003 | String literals in `fill`/`type`/`selectOption`, absolute URLs |
 | REQ-GUARD-004 | `page.locator` / `page.getBy…` in tests instead of page objects |
 
+## Two suites
+
+| Suite | Runs against | Data | When |
+| --- | --- | --- | --- |
+| Smoke (`@smoke`) | The live app | Reads the demo data, never writes | Every PR |
+| Regression (all tests) | The app built at `app-under-test.json`, with Postgres | Each test creates its own project and uploads JUnit reports through the app's ingest API | Every PR and push to `main` |
+
+Seeded tests refuse to run against the live app (REQ-SEED-002), and they fail with instructions
+rather than skip when the local app is missing (REQ-SEED-003). Regression results go to the live
+radar as the project `flaky-test-radar-e2e`, so the radar tracks this suite's own flakiness.
+
 ## Run it
 
 ```bash
@@ -45,6 +58,29 @@ npm run e2e:smoke                 # read-only smoke tests against the live app
 npm run cases:check               # which test cases are automated
 docker build -t radar-e2e . && docker run --rm radar-e2e
 ```
+
+### Run the regression suite
+
+```bash
+docker run -d --name radar-db -p 5432:5432 -e POSTGRES_USER=radar -e POSTGRES_PASSWORD=radar -e POSTGRES_DB=radar_e2e postgres:16
+git clone https://github.com/KhushKelowna/flaky-test-radar .app
+git -C .app checkout "$(node -p 'require("./app-under-test.json").commit')"
+export DATABASE_URL=postgresql://radar:radar@localhost:5432/radar_e2e
+(cd .app && npm ci && npm run db:deploy && npm run build && npm start -- -p 3000 &)
+
+BASE_URL=http://localhost:3000 RADAR_REGISTER_CMD="npm --prefix .app run -s project:register --" npx playwright test
+```
+
+## Bugs the suite found
+
+The first regression run failed on three test cases. All three were real defects in the app, fixed
+in [flaky-test-radar#13](https://github.com/KhushKelowna/flaky-test-radar/pull/13):
+
+| Test case | Defect |
+| --- | --- |
+| TC-DASH-010 | Tests with "Not enough data" took places in the top 10 list |
+| TC-GEN-005 | The dashboard's home link had no `data-testid` |
+| TC-MOB-009 | Project order depended on the database collation (`alpha` after `Zeta`) |
 
 ## Roadmap
 

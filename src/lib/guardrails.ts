@@ -31,7 +31,8 @@ const CHECKS: readonly Check[] = [
   },
   {
     rule: "REQ-GUARD-003",
-    pattern: /\.(?:fill|type|pressSequentially|selectOption)\(\s*["'`]|["'`]https?:\/\//,
+    // Array(n).fill("x") builds a list and is not a form field, so it is allowed.
+    pattern: /(?<!\bArray(?:<[^>]*>)?\([^()]*\))\.(?:fill|type|pressSequentially|selectOption)\(\s*["'`]|["'`]https?:\/\//,
     message: "Hard-coded test data. Take values from src/data/ or the read API, and URLs from the config.",
   },
   {

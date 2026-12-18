@@ -18,14 +18,45 @@ export const projectTestsSchema = z.object({
       suite: z.string(),
       name: z.string(),
       score: z.number().nullable(),
-      label: z.string(),
+      countedResults: z.number(),
+      repeatedCommits: z.number(),
+      flippedCommits: z.number(),
+      label: z.string().nullable(),
       lastFailureAt: isoDate.nullable(),
     }),
   ),
 });
 
+export const testDetailSchema = z.object({
+  generatedAt: isoDate,
+  test: z.object({
+    id: z.string(),
+    suite: z.string(),
+    name: z.string(),
+    project: z.object({ slug: z.string(), name: z.string() }),
+    score: z.object({
+      score: z.number().nullable(),
+      countedResults: z.number(),
+      repeatedCommits: z.number(),
+      flippedCommits: z.number(),
+      label: z.string().nullable(),
+    }),
+    history: z.array(
+      z.object({
+        resultId: z.string(),
+        status: z.enum(["passed", "failed", "skipped"]),
+        commitSha: z.string(),
+        branch: z.string(),
+        runUrl: z.string(),
+        startedAt: isoDate,
+      }),
+    ),
+  }),
+});
+
 export type Project = z.infer<typeof projectsSchema>["projects"][number];
 export type ProjectTest = z.infer<typeof projectTestsSchema>["tests"][number];
+export type TestDetail = z.infer<typeof testDetailSchema>["test"];
 
 export class ReadApi {
   constructor(private readonly request: APIRequestContext) {}
@@ -34,8 +65,9 @@ export class ReadApi {
     return this.request.get("/api/projects");
   }
 
-  projectTestsResponse(slug: string): Promise<APIResponse> {
-    return this.request.get(`/api/projects/${encodeURIComponent(slug)}/tests`);
+  projectTestsResponse(slug: string, branch?: string): Promise<APIResponse> {
+    const query = branch ? `?${new URLSearchParams({ branch }).toString()}` : "";
+    return this.request.get(`/api/projects/${encodeURIComponent(slug)}/tests${query}`);
   }
 
   testResponse(id: string): Promise<APIResponse> {
@@ -46,8 +78,19 @@ export class ReadApi {
     return projectsSchema.parse(await (await this.ok(this.projectsResponse())).json()).projects;
   }
 
-  async projectTests(slug: string): Promise<ProjectTest[]> {
-    return projectTestsSchema.parse(await (await this.ok(this.projectTestsResponse(slug))).json()).tests;
+  async projectTests(slug: string, branch?: string): Promise<ProjectTest[]> {
+    return projectTestsSchema.parse(await (await this.ok(this.projectTestsResponse(slug, branch))).json()).tests;
+  }
+
+  async testDetail(id: string): Promise<TestDetail> {
+    return testDetailSchema.parse(await (await this.ok(this.testResponse(id))).json()).test;
+  }
+
+  /** The id of a test in a project, found by suite and name. */
+  async testId(slug: string, test: { suite: string; name: string }): Promise<string> {
+    const found = (await this.projectTests(slug)).find((t) => t.suite === test.suite && t.name === test.name);
+    if (!found) throw new Error(`Test ${test.suite} › ${test.name} not found in project ${slug}`);
+    return found.testId;
   }
 
   /** The first project that has at least one scored test, with its tests flakiest first. */

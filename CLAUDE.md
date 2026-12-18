@@ -9,7 +9,8 @@ Tests automate the test cases designed in
 
 - `cases/` is a copy of the test case YAML at the commit in `cases/SOURCE.json`. Never edit it by
   hand. Change spec-to-test-cases, then run `npm run cases:sync -- <full-sha>`.
-- `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-CI`).
+- `docs/requirements.md` holds this repo's own requirements (`REQ-CASE`, `REQ-GUARD`, `REQ-SEED`, `REQ-CI`).
+- `app-under-test.json` pins the app commit the regression suite builds and tests.
   Update it first when tooling behaviour changes, and reference the IDs in unit test names.
 - The app's requirements (`REQ-DASH-…`, `REQ-MOB-…`) live in the app repo's `specs/`.
 
@@ -26,6 +27,11 @@ Tests automate the test cases designed in
 - Test data comes from `src/data/` or from the app's read API (`src/api/read-api.ts`).
 - Use web-first assertions and waits on locators or responses. Never a hard wait.
 - Smoke tests run against the live app, so they only read. Never upload to the live app from a test.
+- A test that needs data calls `seed.project()` and uploads runs built with `src/lib/seed.ts`. It
+  never relies on data from another test or from the demo. Expected values come from the scenario
+  (for example 3 flips in 20 commits is 15%), using the app's score rules in its `specs/`.
+- When a test fails against the app, find out whether the test or the app is wrong before changing
+  anything. A real app defect is fixed in the app repo, then `app-under-test.json` moves to the fix.
 
 ## Guardrails
 
@@ -45,6 +51,8 @@ PR and say why. CI runs the same check with `npm run guard`.
 
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run guard` / `npm run cases:check`
 - `npm run e2e:smoke` runs the smoke tests against `BASE_URL` (default: the live app).
+- `npx playwright test` with `BASE_URL` and `RADAR_REGISTER_CMD` set runs the regression suite
+  against a local app (see README, "Run the regression suite").
 - `CHROMIUM_PATH=/path/to/chrome` uses a local Chromium instead of `npx playwright install`.
 - Run all of the checks before every commit. CI runs all of them.
 - Never merge with CI red or still running.
