@@ -33,6 +33,19 @@ export class PageAudit {
     );
   }
 
+  /** Every visible element with a data-testid, with its tag and text, for healing (REQ-HEAL-003). */
+  async testIdElements(): Promise<{ testId: string; tag: string; text: string }[]> {
+    return this.page.locator("[data-testid]").evaluateAll((elements) =>
+      elements
+        .filter((e) => e.checkVisibility())
+        .map((e) => ({
+          testId: e.getAttribute("data-testid") ?? "",
+          tag: e.tagName.toLowerCase(),
+          text: (e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 80),
+        })),
+    );
+  }
+
   /** Every data-testid on the page, in document order, without duplicates. */
   async testIds(): Promise<string[]> {
     const ids = await this.page

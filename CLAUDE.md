@@ -42,6 +42,13 @@ Tests automate the test cases designed in
 - Keep the prompt free of issue text: only the validated case ID goes in (REQ-AUTO-002).
 - The action uses `CLAUDE_CODE_OAUTH_TOKEN` (the owner's plan). Never switch it to an API key.
 
+## Self-healing
+
+- `.github/workflows/nightly.yml` runs the smoke tests against the live app nightly. If a data-testid
+  is gone, Claude heals `src/pages/` from `reports/heal-brief.md` and opens the PR only through a
+  read-only copy of `.github/scripts/open-heal-pr.sh`, which refuses anything but data-testid
+  changes (REQ-HEAL-004). Never let a heal touch tests or assertions.
+
 ## Guardrails
 
 A `PreToolUse` hook in `.claude/settings.json` blocks edits that add hard waits, `.skip`/`.only`/
