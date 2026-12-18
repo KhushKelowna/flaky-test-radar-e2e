@@ -206,6 +206,6 @@ CI and a human. The mistakes worth knowing about:
 
 ## Roadmap
 
-All six milestones are done. Next ideas: an accessibility check for TC-DASH-019 (needs
-`@axe-core/playwright`), automating the remaining test cases through `automate` issues, and an iOS
-run of the mobile suite (TC-MOB-003).
+All six milestones are done, plus an accessibility check: TC-DASH-019 runs axe-core's colour
+contrast rule (`@axe-core/playwright`) on the home and test detail pages. Next ideas: automating
+the remaining test cases through `automate` issues, and an iOS run of the mobile suite (TC-MOB-003).

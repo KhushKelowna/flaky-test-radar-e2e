@@ -1,4 +1,12 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+
+export interface ContrastViolation {
+  /** CSS selector of the element, as axe reports it. */
+  target: string;
+  /** axe's explanation, with the measured and required contrast ratios. */
+  summary: string;
+}
 
 export interface InteractiveElement {
   tag: string;
@@ -52,5 +60,17 @@ export class PageAudit {
       .locator("[data-testid]")
       .evaluateAll((elements) => elements.filter((e) => e.checkVisibility()).map((e) => e.getAttribute("data-testid") ?? ""));
     return [...new Set(ids)];
+  }
+
+  /**
+   * Colour contrast violations on the current page, from axe-core's `color-contrast` rule, which
+   * checks the WCAG 2 AA minimum ratios (REQ-DASH-007). Automated checks can't judge text over
+   * images or gradients, so axe reports those as "incomplete" and they are not counted here.
+   */
+  async contrastViolations(): Promise<ContrastViolation[]> {
+    const results = await new AxeBuilder({ page: this.page }).withRules(["color-contrast"]).analyze();
+    return results.violations.flatMap((violation) =>
+      violation.nodes.map((node) => ({ target: node.target.join(" "), summary: node.failureSummary ?? violation.help })),
+    );
   }
 }
