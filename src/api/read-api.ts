@@ -51,6 +51,9 @@ export const testDetailSchema = z.object({
         startedAt: isoDate,
       }),
     ),
+    latestFailure: z
+      .object({ message: z.string().nullable(), runUrl: z.string(), startedAt: isoDate, commitSha: z.string() })
+      .nullable(),
   }),
 });
 

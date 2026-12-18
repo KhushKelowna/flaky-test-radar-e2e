@@ -46,3 +46,13 @@ export const mixedCaseProjectNames = (): [string, string, string] => {
   const id = shortId();
   return [`Zeta ${id}`, `alpha ${id}`, `Beta ${id}`];
 };
+
+/**
+ * Controls that both the web and the mobile app have, by their shared id (TC-MOB-008). REQ-MOB-004
+ * does not list them, so this is the mapping the test assumes: the project filter, the list of
+ * tests, and the detail's name, score, result strip, latest failure and its CI run link.
+ */
+export const sharedControlIds = {
+  list: ["filter-project", "flaky-table"],
+  detail: ["test-name", "test-score", "result-strip", "latest-failure", "latest-failure-run"],
+} as const;
