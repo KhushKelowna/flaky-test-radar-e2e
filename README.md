@@ -38,6 +38,25 @@ test, and `npm run guard` stops anyone else in CI. See [docs/requirements.md](do
 | REQ-GUARD-003 | String literals in `fill`/`type`/`selectOption`, absolute URLs |
 | REQ-GUARD-004 | `page.locator` / `page.getBy…` in tests instead of page objects |
 
+## Automation PRs: label an issue, get a test
+
+```
+issue "Automate TC-INGEST-002"  ──label `automate`──▶  workflow  ──▶  Claude writes the test  ──▶  workflow re-checks  ──▶  PR
+```
+
+1. Open an issue with the **Automate a test case** form and give one test case ID.
+2. The repo owner adds the `automate` label. Nobody else's label starts it (REQ-AUTO-001).
+3. [`automate.yml`](.github/workflows/automate.yml) reads only the ID from the issue, refuses cases
+   that are unknown, rejected, already automated or not `api`/`ui`/`e2e`, and writes a brief with
+   the case's YAML ([`src/lib/automate.ts`](src/lib/automate.ts)).
+4. It starts the app under test, then runs Claude Code with the
+   [Claude Code GitHub Action](https://github.com/anthropics/claude-code-action) on the owner's
+   Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`, no API billing). Claude can read, edit and run the checks
+   and Playwright, nothing else, and the guardrail hook still applies.
+5. The workflow re-runs every check and the new test itself, then opens the PR as the Claude GitHub
+   App so CI runs on it. A failure is reported on the issue instead.
+6. A human reviews and merges.
+
 ## Two suites
 
 | Suite | Runs against | Data | When |

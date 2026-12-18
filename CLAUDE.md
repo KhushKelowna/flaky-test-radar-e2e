@@ -33,6 +33,14 @@ Tests automate the test cases designed in
 - When a test fails against the app, find out whether the test or the app is wrong before changing
   anything. A real app defect is fixed in the app repo, then `app-under-test.json` moves to the fix.
 
+## Automation PRs
+
+- `.github/workflows/automate.yml` runs Claude Code when the owner labels an issue `automate`. Claude
+  works from `reports/automate-brief.md` (built by `scripts/automate-issue.ts`) and must not commit,
+  push or comment; the workflow does that after re-running the checks.
+- Keep the prompt free of issue text: only the validated case ID goes in (REQ-AUTO-002).
+- The action uses `CLAUDE_CODE_OAUTH_TOKEN` (the owner's plan). Never switch it to an API key.
+
 ## Guardrails
 
 A `PreToolUse` hook in `.claude/settings.json` blocks edits that add hard waits, `.skip`/`.only`/
