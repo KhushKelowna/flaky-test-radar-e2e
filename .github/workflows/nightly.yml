@@ -1,0 +1,167 @@
+name: Nightly
+
+# Every night the smoke tests run against the live app (REQ-HEAL-001). If they fail because a
+# data-testid is gone, Claude heals the page objects and opens a pull request (REQ-HEAL-002 to 006).
+# The owner can re-run it by labelling an issue `heal`.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: github.event_name != 'issues' || (github.event.label.name == 'heal' && github.event.sender.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      BASE_URL: https://flaky-test-radar.vercel.app
+      HAS_RADAR_TOKEN: ${{ secrets.FLAKY_RADAR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Smoke tests against the live app
+        run: npx playwright test --grep @smoke
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-report
+          path: |
+            playwright-report/
+            reports/
+          retention-days: 14
+      - name: Upload results to Flaky Test Radar
+        if: ${{ !cancelled() && env.HAS_RADAR_TOKEN == 'true' }}
+        uses: KhushKelowna/flaky-test-radar@62095f2a43aab9243823aed7bd6da004463ba5d9
+        with:
+          token: ${{ secrets.FLAKY_RADAR_TOKEN }}
+          report: reports/results.json
+
+  heal:
+    needs: live
+    if: ${{ failure() && needs.live.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    env:
+      BASE_URL: https://flaky-test-radar.vercel.app
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      BRANCH: heal/run-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: nightly-report
+
+      # REQ-HEAL-002, 003: which data-testids are gone, and what the live pages have now.
+      - name: Snapshot the live data-testids
+        run: npx tsx scripts/live-testids.ts
+      - name: Find broken locators
+        id: brief
+        run: |
+          echo "The nightly smoke tests failed, but not because a data-testid is gone. A human needs to look." > reports/heal-problem.md
+          npx tsx scripts/heal-brief.ts
+
+      - name: Check the Claude token is set
+        if: steps.brief.outputs.broken == 'true'
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "Add the CLAUDE_CODE_OAUTH_TOKEN secret (run \`claude setup-token\`)." > reports/heal-problem.md
+            exit 1
+          fi
+
+      - name: Prepare the pull request script
+        if: steps.brief.outputs.broken == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          app_repo="$(node -p "require('./app-under-test.json').repo")"
+          app_sha="$(gh api "repos/$app_repo/commits/main" --jq .sha)"
+          sed -e "s|__BRANCH__|$BRANCH|" -e "s|__REPO__|$REPO|" -e "s|__RUN_URL__|$RUN_URL|" \
+              -e "s|__APP_REPO__|$app_repo|" -e "s|__APP_SHA__|$app_sha|" -e "s|__WORKSPACE__|$GITHUB_WORKSPACE|" \
+              .github/scripts/open-heal-pr.sh > "$RUNNER_TEMP/open-heal-pr.sh"
+          chmod 555 "$RUNNER_TEMP/open-heal-pr.sh"
+
+      # REQ-HEAL-004, 006: Claude on the owner's plan may edit only page objects.
+      - name: Claude heals the page objects
+        if: steps.brief.outputs.broken == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            The nightly smoke tests against the live app failed because data-testids changed.
+            Read reports/heal-brief.md and follow it exactly. BASE_URL is the live app; the smoke
+            tests only read from it.
+            When the smoke tests pass, run `bash ${{ runner.temp }}/open-heal-pr.sh`. It checks
+            that only data-testids in src/pages/ changed, re-runs the checks, commits, pushes and
+            opens the pull request. If it fails, fix the problem and run it again. Do not commit,
+            push or comment any other way.
+          claude_args: >-
+            --max-turns 30
+            --allowedTools "Read,Glob,Grep,Edit(src/pages/**),Bash(npx playwright test:*),Bash(git status),Bash(git diff:*),Bash(bash ${{ runner.temp }}/open-heal-pr.sh)"
+
+      # REQ-HEAL-005: trust nothing Claude says; check on GitHub that the PR exists.
+      - name: Check the pull request was opened
+        if: steps.brief.outputs.broken == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "Claude finished without opening a heal pull request. See the run log." > reports/heal-problem.md
+          url="$(gh api "repos/${{ github.repository }}/pulls?head=$OWNER:$BRANCH&state=open" --jq '.[0].html_url // empty')"
+          test -n "$url"
+          echo "Pull request: $url"
+
+      - name: Nothing to heal
+        if: steps.brief.outputs.broken != 'true'
+        run: exit 1
+
+      # REQ-HEAL-005: a failure a heal cannot fix goes to a human, on the issue or a new one.
+      - name: Report the failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          problem="$(cat reports/heal-problem.md 2>/dev/null || echo 'The heal job failed.')"
+          body="Nightly run failed: ${problem} [Workflow run]($RUN_URL)"
+          if [ -n "$ISSUE_NUMBER" ]; then
+            gh api "repos/${{ github.repository }}/issues/$ISSUE_NUMBER/comments" -f body="$body" > /dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues" -f title="Nightly run failed on $(date -u +%F)" -f body="$body" > /dev/null
+          fi
+
+      - name: Upload the heal report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: heal-report
+          path: reports/
+          retention-days: 14

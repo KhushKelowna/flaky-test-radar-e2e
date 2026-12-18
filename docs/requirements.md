@@ -88,6 +88,29 @@ Label a test case issue `automate` and Claude writes the Playwright test and ope
 - **REQ-AUTO-007:** Claude authenticates with the `CLAUDE_CODE_OAUTH_TOKEN` secret (the owner's Claude
   plan), never a pay-per-use API key.
 
+## Self-healing locators (`REQ-HEAL`)
+
+When the app renames a data-testid, the nightly run notices and Claude opens a pull request that
+updates the page objects. A human still reviews and merges it.
+
+- **REQ-HEAL-001:** Every night, and when the owner labels an issue `heal`, the `@smoke` tests run
+  against the live app and their results go to the radar.
+- **REQ-HEAL-002:** If they fail, the run lists the data-testids that failed tests waited for and that
+  no live page has any more. A test that passed on a retry is healthy. A failure with no missing
+  data-testid is not healed: it is reported to a human.
+- **REQ-HEAL-003:** Claude gets a brief with each broken id, the tests that used it, the three most
+  similar live ids (shared words in the id and visible text) and a snapshot of every visible
+  data-testid on the live pages, with its tag and text.
+- **REQ-HEAL-004:** Claude may edit only files in `src/pages/`, and the pull request script refuses
+  any change except data-testid strings inside `getByTestId(...)`: no tests, assertions or waits.
+  It checks the changed paths in bash first, so the TypeScript check is main's own.
+- **REQ-HEAL-005:** The script re-runs lint, typecheck, guard and the smoke tests against the live
+  app, moves `app-under-test.json` to the app's main so the regression suite tests the renamed ids,
+  pushes through `origin` and opens the pull request. The workflow checks on GitHub that it exists.
+  Any failure is reported on the issue, or in a new issue for a scheduled run.
+- **REQ-HEAL-006:** Claude uses the `CLAUDE_CODE_OAUTH_TOKEN` secret, with a turn limit, and runs
+  only when something is broken, so a green night costs nothing.
+
 ## CI (`REQ-CI`)
 
 - **REQ-CI-001:** Every pull request runs lint, typecheck, unit tests, `guard` and `cases:check`.
