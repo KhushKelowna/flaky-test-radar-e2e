@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * BASE_URL defaults to the live app. Smoke tests only read from it (REQ-CI-002).
+ * The regression suite runs against a local app with RADAR_REGISTER_CMD set (REQ-SEED-001).
  * CHROMIUM_PATH lets a machine with its own Chromium build skip `playwright install`.
  */
 const baseURL = process.env.BASE_URL ?? "https://flaky-test-radar.vercel.app";
@@ -9,6 +10,7 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "tests",
+  globalSetup: "./tests/global-setup.ts",
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
