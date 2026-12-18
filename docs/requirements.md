@@ -80,6 +80,7 @@ Label a test case issue `automate` and Claude writes the Playwright test and ope
 - **REQ-AUTO-005:** The pull request script re-runs lint, typecheck, unit tests, guard, `cases:check`
   and the new test against the local app. Only if all pass does it push and open a pull request that
   names the case, closes the issue on merge, and is opened as the Claude GitHub App so CI runs on it.
+  It pushes through the `origin` remote, the only URL the action gives the App token for.
   The workflow then checks on GitHub that the pull request exists. A human reviews and merges every
   PR.
 - **REQ-AUTO-006:** If anything fails, the workflow comments on the issue with the step that failed
