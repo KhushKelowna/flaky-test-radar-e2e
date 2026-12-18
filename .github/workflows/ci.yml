@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # REQ-CI-001: static checks, unit tests, guardrails and test case traceability.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Guardrails (REQ-GUARD)
+        run: npm run guard
+      - name: Every test automates a known test case (REQ-CASE)
+        run: npm run cases:check
+
+  # REQ-CI-002: read-only smoke tests against the live app, in the Playwright Docker image.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      BASE_URL: https://flaky-test-radar.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Smoke tests
+        run: npx playwright test --grep @smoke
+      # REQ-CI-003: keep the report and traces when something fails.
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            playwright-report/
+            reports/
+          retention-days: 14
+
+  # The Dockerfile builds and finds every test, so local Docker runs match CI.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t radar-e2e .
+      - name: List tests in the image
+        run: docker run --rm radar-e2e npx playwright test --list
