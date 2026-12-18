@@ -31,14 +31,15 @@ if ! npx playwright test --list --grep "$CASE_ID" | grep -q "$CASE_ID:"; then
 fi
 
 echo "== Opening the pull request =="
-git config user.name "claude[bot]"
-git config user.email "noreply@anthropic.com"
+# -c instead of git config: the action restores .git/config after the session.
 git checkout -B "$BRANCH"
 git add tests src
-git commit -m "test: automate $CASE_ID (#$ISSUE_NUMBER)" \
+git -c user.name="claude[bot]" -c user.email="noreply@anthropic.com" commit -m "test: automate $CASE_ID (#$ISSUE_NUMBER)" \
   -m "Written by Claude Code from issue #$ISSUE_NUMBER in $RUN_URL" \
   -m "Co-Authored-By: Claude <noreply@anthropic.com>"
-git push "https://github.com/$REPO.git" "HEAD:refs/heads/$BRANCH"
+# Push through origin: the action gives git the Claude App token only for origin's URL
+# (https://x-access-token@github.com/...), not for a plain https://github.com URL.
+git push origin "HEAD:refs/heads/$BRANCH"
 
 {
   echo "Automates **$CASE_ID**. Closes #$ISSUE_NUMBER."
