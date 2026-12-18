@@ -59,6 +59,28 @@ issue "Automate TC-INGEST-002"  ──label `automate`──▶  workflow  ─�
    workflow then confirms the PR exists. A failure is reported on the issue instead.
 6. A human reviews and merges.
 
+## Self-healing locators: the nightly run
+
+```
+nightly smoke vs live  ──fails──▶  which data-testids are gone?  ──▶  Claude edits page objects  ──▶  re-check  ──▶  heal PR
+```
+
+1. [`nightly.yml`](.github/workflows/nightly.yml) runs the smoke tests against the live app every
+   night (07:17 UTC) and uploads the results to the radar. The owner can also start it by
+   labelling an issue `heal`.
+2. If tests fail, it snapshots every visible `data-testid` on the live pages
+   ([`scripts/live-testids.ts`](scripts/live-testids.ts)) and finds the ids that failed tests
+   waited for and that are gone ([`src/lib/heal.ts`](src/lib/heal.ts)). A failure that is not a
+   missing id goes to a human as an issue; Claude is not started.
+3. Claude gets a brief with each broken id, the tests that used it and the most similar live ids.
+   It may edit only `src/pages/`.
+4. A read-only copy of [`open-heal-pr.sh`](.github/scripts/open-heal-pr.sh) refuses any change but
+   data-testid strings in `getByTestId(...)`, re-runs the checks and the smoke tests against the
+   live app, moves `app-under-test.json` to the app's main, and opens the PR.
+5. A human checks that each new id belongs to the element that does the same job, and merges.
+
+A green night never starts Claude, so it costs nothing.
+
 ## Two suites
 
 | Suite | Runs against | Data | When |
@@ -108,6 +130,6 @@ in [flaky-test-radar#13](https://github.com/KhushKelowna/flaky-test-radar/pull/1
 1. Scaffold, guardrail hook, Docker, PR smoke tests against the live app
 2. Regression suite against the app in Docker, results uploaded to the radar
 3. Label a test case issue `automate` and Claude opens a PR with the test
-4. Nightly run; when a locator breaks, Claude opens a "heal" PR explaining the fix
+4. Nightly run; when a locator breaks, Claude opens a "heal" PR (done)
 5. Appium suite for the Expo app on an Android emulator
 6. How this was built with Claude Code, and where Claude got it wrong
