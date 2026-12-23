@@ -100,9 +100,9 @@ export class ReadApi {
   async projectWithTests(): Promise<{ project: Project; tests: ProjectTest[] }> {
     for (const project of await this.projects()) {
       const tests = await this.projectTests(project.slug);
-      if (tests.length > 0) return { project, tests };
+      if (tests.some((t) => t.score !== null)) return { project, tests };
     }
-    throw new Error("No project on the app under test has any tests. Seed demo data first.");
+    throw new Error("No project on the app under test has a scored test. Seed demo data first.");
   }
 
   private async ok(pending: Promise<APIResponse>): Promise<APIResponse> {
