@@ -26,10 +26,10 @@ Tests in `src/**/*.test.ts` name the ID they check, e.g. `REQ-GUARD-001: flags w
 These apply to every file in `tests/` and `src/pages/`. Claude Code enforces them while editing
 (a `PreToolUse` hook) and CI enforces them on every pull request (`npm run guard`).
 
-- **REQ-GUARD-001:** No hard waits: `waitForTimeout`, `setTimeout` or a `sleep` helper. Wait for a
-  locator, a response or a web-first assertion instead.
+- **REQ-GUARD-001:** No hard waits: `waitForTimeout`, `setTimeout` (also from
+  `timers/promises`, under any name) or a `sleep` helper. Wait for a locator, a response or a web-first assertion instead.
 - **REQ-GUARD-002:** No skipped or focused tests: `.skip`, `.only` or `.fixme` on `test`, `it` or
-  `describe`.
+  `describe`, or `.skip` and `.fixme` on `testInfo` or `test.info()`.
 - **REQ-GUARD-003:** No hard-coded test data: no string literal passed to `fill`, `type`,
   `pressSequentially` or `selectOption` (building a list with `Array(n).fill(...)` is fine), and no
   absolute `http(s)://` URL. Values come from
@@ -37,6 +37,8 @@ These apply to every file in `tests/` and `src/pages/`. Claude Code enforces the
 - **REQ-GUARD-004:** Locators in `tests/` go through page objects in `src/pages/`. Tests do not call
   `page.locator`, `page.getByTestId` or other `page.getBy…` methods directly.
 - **REQ-GUARD-005:** Lines that are comments are ignored, so a rule can be explained in a comment.
+  Text that only looks like a comment, such as `/*` inside the string `"src/*.ts"`, does not hide
+  the code after it.
 - **REQ-GUARD-006:** The hook blocks a Write or Edit whose new text breaks a rule, and tells Claude
   which rule and line. Files outside `tests/` and `src/pages/` are not checked.
 

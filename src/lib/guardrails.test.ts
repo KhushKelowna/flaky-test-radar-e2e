@@ -79,6 +79,53 @@ describe("comments and reporting", () => {
     expect(rulesIn(source)).toEqual([]);
   });
 
+  it("REQ-GUARD-005: a comment marker inside a string hides nothing after it", () => {
+    for (const first of [
+      'await page.route("**/api/*", handler);',
+      "const files = 'src/*.ts';",
+      "const glob = `${dir}/*.ts`;",
+      "const nested = `${pick({ a: `x` })}/*`;",
+      "const marker = /[/*]/;",
+      "run(); // reads src/*.ts",
+      'const quote = "\\"/*";',
+    ]) {
+      expect(rulesIn(`${first}\nawait page.waitForTimeout(500);\ntest.only("x", run);`), first).toEqual(["REQ-GUARD-001", "REQ-GUARD-002"]);
+    }
+  });
+
+  it("REQ-GUARD-005: still checks the code around a block comment, on the right line", () => {
+    const source = "/* one\ntwo */ await page.waitForTimeout(1);\nconst half = total / 2; /* test.only( */ test.only('x', run);";
+    expect(checkSource(source, "tests/a.spec.ts").map((v) => [v.rule, v.line])).toEqual([
+      ["REQ-GUARD-001", 2],
+      ["REQ-GUARD-002", 3],
+    ]);
+  });
+
+  it("REQ-GUARD-005: ignores a comment line inside a template expression's code", () => {
+    expect(rulesIn("const a = `${\n  // waitForTimeout(1)\n  b\n}`;")).toEqual([]);
+  });
+
+  it("REQ-GUARD-005: reads Windows line endings", () => {
+    expect(checkSource('// test.only(\r\nconst a = "/*";\r\ntest.only("x", run);\r\n', "tests/a.spec.ts")).toMatchObject([
+      { rule: "REQ-GUARD-002", line: 3, text: 'test.only("x", run);' },
+    ]);
+  });
+
+  it("REQ-GUARD-003: flags a value on the line after the call", () => {
+    expect(checkSource('await searchBox.fill(\n  "hello",\n);', "tests/a.spec.ts")).toMatchObject([
+      { rule: "REQ-GUARD-003", line: 1, text: "await searchBox.fill(" },
+    ]);
+  });
+
+  it("REQ-GUARD-001: flags the promise version of setTimeout, whatever it is renamed to", () => {
+    expect(rulesIn('import { setTimeout as delay } from "node:timers/promises";')).toEqual(["REQ-GUARD-001"]);
+  });
+
+  it("REQ-GUARD-002: flags skipping from inside a test", () => {
+    expect(rulesIn("testInfo.skip();")).toEqual(["REQ-GUARD-002"]);
+    expect(rulesIn("test.info().fixme(true);")).toEqual(["REQ-GUARD-002"]);
+  });
+
   it("REQ-GUARD-006: reports the line number and the offending text", () => {
     const [violation] = checkSource('test("x", async () => {\n  await page.waitForTimeout(100);\n});', "tests/a.spec.ts");
     expect(violation).toMatchObject({ rule: "REQ-GUARD-001", line: 2, text: "await page.waitForTimeout(100);" });
