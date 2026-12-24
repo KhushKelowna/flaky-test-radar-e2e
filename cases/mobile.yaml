@@ -157,6 +157,8 @@ cases:
     traces:
       - requirement: REQ-MOB-005
         quote: returns every project's slug and name, sorted by name
+      - requirement: REQ-MOB-009
+        quote: "Sorting by project name ignores upper and lower case"
     technique: happy-path
     level: api
     priority: P2
@@ -167,16 +169,14 @@ cases:
     expected:
       - Every project is returned with its slug and name
       - They are sorted alpha, Beta, Zeta
-    assumptions:
-      - Sorting by name ignores upper and lower case.
     confidence:
-      score: 75
-      rationale: -15 assumes sorting ignores case; -10 the sort collation is not specified.
+      score: 100
+      rationale: "The fields are stated by REQ-MOB-005 and the order by REQ-MOB-009, which confirmed the earlier assumption."
   - id: TC-MOB-010
     title: Tests endpoint returns tests flakiest first with all fields
     traces:
       - requirement: REQ-MOB-006
-        quote: returns the project's tests with score, label, counts and last failure time, flakiest first
+        quote: with score, label, counts and last failure time, flakiest first
     technique: happy-path
     level: api
     priority: P1
@@ -339,3 +339,51 @@ cases:
     review:
       status: draft
       notes: 'test-reviewer: split from TC-MOB-006, which assumed persistence without saying so.'
+
+  # REQ-MOB-009: project order
+  - id: TC-MOB-019
+    title: "Project order is the same on databases with different collations"
+    traces:
+      - requirement: REQ-MOB-009
+        quote: "does not depend on the database's collation"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: medium
+    preconditions:
+      - "The app runs once on a database with collation C and once on a database with a language collation such as en_US"
+    steps:
+      - "Create the projects in `testData.names` on both, in the same order"
+      - "Send GET /api/projects to both"
+    expected:
+      - "Both return these projects in the same order"
+    testData:
+      names:
+        - "Zeta"
+        - "alpha"
+        - "Beta"
+        - "shop two"
+        - "shop-one"
+        - "Shopping"
+    confidence:
+      score: 100
+      rationale: "Stated exactly. The case compares the two orders and does not assume how spaces and hyphens sort."
+  - id: TC-MOB-020
+    title: "Dashboard project filter lists projects in the same order as the projects endpoint"
+    traces:
+      - requirement: REQ-MOB-009
+        quote: "The dashboard's project filter uses the same order"
+    technique: happy-path
+    level: ui
+    priority: P2
+    risk: medium
+    steps:
+      - "Create projects named Zeta, alpha and Beta"
+      - "Send GET /api/projects"
+      - "Open the home page and read the options of the project filter"
+    expected:
+      - "The filter lists the projects in the endpoint's order"
+      - "alpha comes before Beta, and Beta before Zeta"
+    confidence:
+      score: 100
+      rationale: "Stated exactly."
