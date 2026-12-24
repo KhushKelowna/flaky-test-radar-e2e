@@ -1,11 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import type { Rgb } from "../lib/contrast.ts";
 
 export interface ContrastViolation {
   /** CSS selector of the element, as axe reports it. */
   target: string;
   /** axe's explanation, with the measured and required contrast ratios. */
   summary: string;
+}
+
+export interface TextColours {
+  text: string;
+  colour: Rgb;
+  background: Rgb;
 }
 
 export interface InteractiveElement {
@@ -74,6 +81,48 @@ export class PageAudit {
       .locator("[data-testid]")
       .evaluateAll((elements) => elements.filter((e) => e.checkVisibility()).map((e) => e.getAttribute("data-testid") ?? ""));
     return [...new Set(ids)];
+  }
+
+  async setColourScheme(colorScheme: "light" | "dark"): Promise<void> {
+    await this.page.emulateMedia({ colorScheme });
+  }
+
+  /** The page's own background colour. */
+  async backgroundColour(): Promise<Rgb> {
+    return (await this.textColours("body"))[0]?.background ?? [255, 255, 255];
+  }
+
+  /** Every text drawn in an SVG chart, which axe-core's contrast rule does not check. */
+  async chartTextColours(): Promise<TextColours[]> {
+    return this.textColours("svg[role=img] text");
+  }
+
+  /** Text colour and the first solid background behind it. A canvas turns any CSS colour into RGB. */
+  private async textColours(selector: string): Promise<TextColours[]> {
+    return this.page.locator(selector).evaluateAll((elements) => {
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("No canvas to read colours with");
+      const rgba = (css: string): [number, number, number, number] => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = css;
+        context.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a];
+      };
+      return elements.map((element) => {
+        const style = getComputedStyle(element);
+        const [r, g, b] = rgba(element instanceof SVGElement ? style.fill : style.color);
+        let background: [number, number, number] = [255, 255, 255];
+        for (let e: Element | null = element; e; e = e.parentElement) {
+          const [br, bg, bb, alpha] = rgba(getComputedStyle(e).backgroundColor);
+          if (alpha === 255) {
+            background = [br, bg, bb];
+            break;
+          }
+        }
+        return { text: (element.textContent ?? "").trim().slice(0, 80), colour: [r, g, b] as const, background };
+      });
+    });
   }
 
   async setWidth(width: number): Promise<void> {

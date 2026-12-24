@@ -38,7 +38,7 @@ Tests automate the test cases designed in
 - `tests/mobile/` runs as the Playwright project `android` (Appium + WebdriverIO, `src/mobile/`).
   Screen objects live in `src/pages/mobile/` and find elements by resource-id (React Native
   `testID`). One test at a time on one emulator. CI runs them in `.github/workflows/mobile.yml`.
-- Other jobs run `--project chromium`, or `--grep` tags that only web tests have.
+- Other jobs run `--project chromium` (plus `demo-refresh`, for tests that must run last), or `--grep` tags that only web tests have.
 
 ## Automation PRs
 

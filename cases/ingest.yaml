@@ -1494,3 +1494,199 @@ cases:
     review:
       status: draft
       notes: "test-reviewer: added; the one place where decoding and NUL removal meet. Is a report with `&#0;` accepted or invalid?"
+
+  # REQ-INGEST-003: the run URL must be a web address
+  - id: TC-INGEST-075
+    title: "Upload with a run URL that is not http or https is rejected"
+    traces:
+      - requirement: REQ-INGEST-003
+        quote: "`runUrl` must be an `http` or `https` address"
+    technique: negative
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "For each value in `testData.runUrls`, upload a valid JUnit report with that `runUrl`"
+    expected:
+      - "Every response status is 400"
+      - "No run is stored for the project"
+    testData:
+      runUrls:
+        - "javascript:alert(1)"
+        - "data:text/html,hello"
+        - "ftp://ci.example.com/runs/1"
+        - "ci.example.com/runs/1"
+    confidence:
+      score: 90
+      rationale: "-10 the status code is not stated for this rule; 400 is inferred from the other invalid input rules."
+  - id: TC-INGEST-076
+    title: "Upload with an http run URL is accepted"
+    traces:
+      - requirement: REQ-INGEST-003
+        quote: "`runUrl` must be an `http` or `https` address"
+      - requirement: REQ-INGEST-008
+        quote: "A successful upload returns HTTP 201"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: medium
+    steps:
+      - "Upload a valid JUnit report with `runUrl` set to an address that starts with `http://`"
+    expected:
+      - "The response status is 201"
+    confidence:
+      score: 100
+      rationale: "Stated exactly. The https class is covered by TC-INGEST-013."
+
+  # REQ-INGEST-005: many tests in one report
+  - id: TC-INGEST-077
+    title: "Report under 10 MB with 40,000 tests is stored in full"
+    traces:
+      - requirement: REQ-INGEST-005
+        quote: "A report within the limit is stored however many tests it holds"
+      - requirement: REQ-INGEST-008
+        quote: "counts of passed, failed and skipped results"
+    technique: boundary-value
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload a JUnit report of `testData.tests` passed tests that is smaller than 10 MB"
+    expected:
+      - "The response status is 201"
+      - "The passed count is `testData.tests`"
+    testData:
+      tests: 40000
+    confidence:
+      score: 95
+      rationale: "-5 \"however many\" has no number; 40,000 short tests come close to the size limit."
+
+  # REQ-INGEST-006: the same run uploaded at the same time
+  - id: TC-INGEST-078
+    title: "Uploads of the same run that arrive at the same time leave one run"
+    traces:
+      - requirement: REQ-INGEST-006
+        quote: "also when the uploads arrive at the same time"
+    technique: state-transition
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Send `testData.uploads` uploads of the same report with the same run URL at the same time"
+      - "Read the test's result history"
+    expected:
+      - "Every response status is 201"
+      - "The test has 1 result"
+    testData:
+      uploads: 5
+    confidence:
+      score: 90
+      rationale: "-10 the status of each upload is not stated; replacing is not an error, so 201 is inferred."
+
+  # REQ-INGEST-010: the same Playwright test in several projects
+  - id: TC-INGEST-079
+    title: "Playwright test run in two projects is stored as two tests with the project in the name"
+    traces:
+      - requirement: REQ-INGEST-010
+        quote: "the project is added to the name, as in `pays by card [firefox]`"
+    technique: happy-path
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload a Playwright report where `pays by card` ran once in `chromium` and once in `firefox`"
+      - "Read the project's tests"
+    expected:
+      - "The tests are `pays by card [chromium]` and `pays by card [firefox]`"
+    confidence:
+      score: 100
+      rationale: "The format is stated with an example."
+  - id: TC-INGEST-080
+    title: "Playwright test run in one project keeps its name without the project"
+    traces:
+      - requirement: REQ-INGEST-010
+        quote: "When one report ran the same Playwright test in more than one project"
+    technique: boundary-value
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload a Playwright report where `pays by card` ran in `chromium` only"
+      - "Read the project's tests"
+    expected:
+      - "The only test is `pays by card`"
+    confidence:
+      score: 100
+      rationale: "The name is the test title unless the test ran in more than one project."
+  - id: TC-INGEST-081
+    title: "Playwright test that fails in only one of two browsers is not counted as flaky"
+    traces:
+      - requirement: REQ-INGEST-010
+        quote: "so a test that only fails in one browser is not counted as flaky"
+    technique: decision-table
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload 5 reports on 5 commits, twice each, where `pays by card` passes in `chromium` and fails in `firefox`"
+      - "Read the project's tests"
+    expected:
+      - "`pays by card [chromium]` has score 0"
+      - "`pays by card [firefox]` has score 0"
+    confidence:
+      score: 100
+      rationale: "Stated exactly, and a test that always fails scores 0 (REQ-SCORE-012)."
+
+  # REQ-INGEST-013: terminal colour codes
+  - id: TC-INGEST-082
+    title: "Failure message with terminal colour codes is stored without them"
+    traces:
+      - requirement: REQ-INGEST-013
+        quote: "Terminal colour codes are removed first"
+    technique: happy-path
+    level: api
+    priority: P2
+    risk: medium
+    steps:
+      - "Upload a Playwright report with a failed test whose message has `expected` in red and `received` in bold green"
+      - "Read the test's latest failure"
+    expected:
+      - "The message is the same text without any colour code"
+    confidence:
+      score: 100
+      rationale: "Stated exactly."
+  - id: TC-INGEST-083
+    title: "Failure message of 2,000 characters plus colour codes is stored in full"
+    traces:
+      - requirement: REQ-INGEST-013
+        quote: "trimmed to 2,000 characters. Terminal colour codes are removed first"
+    technique: boundary-value
+    level: api
+    priority: P2
+    risk: medium
+    steps:
+      - "Upload a Playwright report with a failed test whose message is a red colour code, 2,000 visible characters and a reset code"
+      - "Read the test's latest failure"
+    expected:
+      - "The message is the 2,000 visible characters"
+    confidence:
+      score: 100
+      rationale: "The order (remove first, then trim) and the limit are stated exactly."
+  - id: TC-INGEST-084
+    title: "Failure message stored before the colour code rule is shown without colour codes"
+    traces:
+      - requirement: REQ-INGEST-013
+        quote: "also from messages stored before this rule"
+    technique: state-transition
+    level: e2e
+    priority: P3
+    risk: medium
+    preconditions:
+      - "The database holds a failure message with colour codes, stored by an app version from before this rule"
+    steps:
+      - "Open the detail page of that test"
+    expected:
+      - "The failure message is shown without any colour code"
+    confidence:
+      score: 90
+      rationale: "-10 whether old messages are cleaned in the database or when they are read is not stated."

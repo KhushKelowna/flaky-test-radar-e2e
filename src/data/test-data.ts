@@ -82,6 +82,27 @@ export const REPORT_TEXT = {
   nulReference: { xml: "applies&#0; coupon", stored: "applies coupon" },
 } as const;
 
+const ESC = "\u001b";
+
+/** Failure messages with terminal colour codes (TC-INGEST-082, 083; REQ-INGEST-013). */
+export const COLOURED_MESSAGE = {
+  sent: `${ESC}[31mexpected${ESC}[39m 2, ${ESC}[1;32mreceived${ESC}[0m 3`,
+  stored: "expected 2, received 3",
+} as const;
+
+export const colouredLongMessage = (): { sent: string; stored: string } => {
+  const stored = shortId().repeat(250); // 2,000 characters, the most the app stores
+  return { sent: `${ESC}[31m${stored}${ESC}[39m`, stored };
+};
+
+/** Run URLs the app must refuse (TC-INGEST-075; REQ-INGEST-003). */
+export const NOT_WEB_ADDRESSES = ["javascript:alert(1)", "data:text/html,hello", "ftp://ci.example.com/runs/1", "ci.example.com/runs/1"] as const;
+
+export const httpRunUrl = (): string => ciRunUrl().replace("https://", "http://");
+
+/** Projects of a Playwright report, as in the example of REQ-INGEST-010. */
+export const BROWSERS = ["chromium", "firefox"] as const;
+
 /** `value` with a NUL character at the end (TC-INGEST-064). */
 export const withNul = (value: string): string => `${value}${NUL}`;
 

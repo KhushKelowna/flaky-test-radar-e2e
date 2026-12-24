@@ -144,7 +144,8 @@ export DATABASE_URL=postgresql://radar:radar@localhost:5432/radar_e2e
 # When the app answers on port 3000, start a second copy without a demo project on port 3001:
 export $(.github/scripts/start-no-demo-app.sh | grep '^NO_DEMO_')
 
-BASE_URL=http://localhost:3000 RADAR_REGISTER_CMD="npm --prefix .app run -s project:register --" npx playwright test
+BASE_URL=http://localhost:3000 RADAR_REGISTER_CMD="npm --prefix .app run -s project:register --" \
+  RADAR_SEED_DEMO_CMD="npm --prefix .app run -s db:seed-demo" npm run e2e
 ```
 
 ## Bugs the suite found

@@ -36,7 +36,14 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: "mobile/**",
+      testIgnore: ["mobile/**", "last/**"],
+      use: chromium,
+    },
+    // Tests that change data other tests read, so they start when those are done (REQ-SEED-008).
+    {
+      name: "demo-refresh",
+      testMatch: "last/**/*.spec.ts",
+      dependencies: ["chromium"],
       use: chromium,
     },
     // Appium tests of the Expo app on an Android emulator (REQ-MOB-E2E-001). They need Appium and

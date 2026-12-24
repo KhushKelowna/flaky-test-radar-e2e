@@ -14,7 +14,7 @@
     "guard": "tsx scripts/guard.ts",
     "cases:sync": "tsx scripts/sync-cases.ts",
     "cases:check": "tsx scripts/check-cases.ts",
-    "e2e": "playwright test --project chromium",
+    "e2e": "playwright test --project chromium --project demo-refresh",
     "e2e:smoke": "playwright test --grep @smoke",
     "e2e:android": "playwright test --project android"
   },

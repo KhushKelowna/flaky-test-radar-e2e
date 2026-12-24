@@ -1,5 +1,5 @@
 import { branchName, collationProjectNames, mixedCaseProjectNames, seedIds, suiteName, testName } from "../../src/data/test-data.ts";
-import { historyRuns, scoredTestsRuns, type SeedStatus } from "../../src/lib/seed.ts";
+import { dailyRuns, historyRuns, scoredTestsRuns, utcDay, type SeedStatus } from "../../src/lib/seed.ts";
 import { expect, test } from "../fixtures.ts";
 
 // Read API with seeded data (REQ-MOB-005 to 007). Each test seeds its own project.
@@ -93,4 +93,28 @@ test("TC-MOB-019: Project order is the same on databases with different collatio
 
   expect(onLanguageCollation).toHaveLength(names.length);
   expect(onC).toEqual(onLanguageCollation);
+});
+
+test("TC-MOB-021: Tests endpoint returns all tests of a project with 1,000 tests", { tag: ["@P1"] }, async ({ seed, api }) => {
+  const project = await seed.project();
+  await project.upload(dailyRuns([{ daysAgo: 1, passed: 1_000 }], { suite: suiteName(), branch: "main", now: new Date(), ids: seedIds() }));
+
+  const listed = await api.projectTests(project.slug);
+
+  expect(new Set(listed.map((t) => t.testId)).size).toBe(1_000);
+});
+
+test("TC-MOB-022: Tests endpoint leaves out a test that last ran 31 days ago", { tag: ["@P2"] }, async ({ seed, api }) => {
+  const project = await seed.project();
+  const [recent, old] = [oneTest(), oneTest()];
+  const now = new Date();
+  const runs = [
+    { subject: recent, daysAgo: 29 },
+    { subject: old, daysAgo: 31 },
+  ].flatMap(({ subject, daysAgo }) =>
+    historyRuns(subject, ["passed"], { branch: "main", now, ids: seedIds() }).map((run) => ({ ...run, startedAt: utcDay(now, daysAgo) })),
+  );
+  await project.upload(runs);
+
+  expect((await api.projectTests(project.slug)).map((t) => t.name)).toEqual([recent.name]);
 });
