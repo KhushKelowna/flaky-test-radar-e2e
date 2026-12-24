@@ -135,3 +135,25 @@ cases:
       score: 70
       rationale: -15 assumes "stable" means independent of data and reloads; -10 which IDs are allowed in a value
         is inferred; -5 "stable" is vague.
+
+  # REQ-GEN-001: refreshing the demo data
+  - id: TC-GEN-008
+    title: "Shared link to a demo test still opens that test after the demo data is refreshed"
+    traces:
+      - requirement: REQ-GEN-001
+        quote: "Refreshing the demo data keeps each demo test's address, so a shared link to one keeps working"
+    technique: state-transition
+    level: e2e
+    priority: P2
+    risk: medium
+    steps:
+      - "Note the address, suite and name of every test in `demo-shop`"
+      - "Refresh the demo data"
+      - "Read the tests of `demo-shop` again"
+      - "Open the noted address of the first test"
+    expected:
+      - "Every noted test has the same address as before"
+      - "The page shows the noted test's name"
+    confidence:
+      score: 95
+      rationale: "-5 how the demo data is refreshed is not described."

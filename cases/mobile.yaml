@@ -387,3 +387,42 @@ cases:
     confidence:
       score: 100
       rationale: "Stated exactly."
+
+  # REQ-MOB-006: every test in the scoring window
+  - id: TC-MOB-021
+    title: "Tests endpoint returns all tests of a project with 1,000 tests"
+    traces:
+      - requirement: REQ-MOB-006
+        quote: "returns all of the project's tests that ran in the scoring window, however many"
+    technique: boundary-value
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload a run with `testData.tests` tests"
+      - "Send GET /api/projects/<slug>/tests"
+    expected:
+      - "The response lists `testData.tests` different tests"
+    testData:
+      tests: 1000
+    confidence:
+      score: 95
+      rationale: "-5 \"however many\" has no number; 1,000 is far above any usual page size."
+  - id: TC-MOB-022
+    title: "Tests endpoint leaves out a test that last ran 31 days ago"
+    traces:
+      - requirement: REQ-MOB-006
+        quote: "tests that ran in the scoring window"
+    technique: boundary-value
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload one test that ran 29 days ago and another that ran 31 days ago"
+      - "Send GET /api/projects/<slug>/tests"
+    expected:
+      - "The test from 29 days ago is listed"
+      - "The test from 31 days ago is not listed"
+    confidence:
+      score: 90
+      rationale: "-10 whether day 30 itself is inside the window is left open; 29 and 31 are safe either way."
