@@ -8,7 +8,7 @@ import { seedingProblem } from "../src/lib/target.ts";
 /**
  * REQ-SEED-006: against a local app, seed a baseline demo project so the smoke tests find data, as
  * they do on the live app. Against the live app this does nothing. The name sorts first, so it is
- * the project the dashboard opens by default.
+ * the first project with scored tests. `demo-shop` itself comes from the app's db:seed-demo.
  */
 export default async function globalSetup(config: FullConfig): Promise<void> {
   const baseURL = config.projects[0]?.use.baseURL;

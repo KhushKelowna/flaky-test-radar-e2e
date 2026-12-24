@@ -1,4 +1,4 @@
-import { branchName, mixedCaseProjectNames, seedIds, suiteName, testName } from "../../src/data/test-data.ts";
+import { branchName, collationProjectNames, mixedCaseProjectNames, seedIds, suiteName, testName } from "../../src/data/test-data.ts";
 import { historyRuns, scoredTestsRuns, type SeedStatus } from "../../src/lib/seed.ts";
 import { expect, test } from "../fixtures.ts";
 
@@ -77,4 +77,20 @@ test("TC-MOB-014: Single-test endpoint returns the 50 newest results when there 
   const commits = detail.history.map((h) => h.commitSha);
   expect(commits).not.toContain(runs[0]?.commit);
   expect(commits).toEqual(runs.slice(1).map((r) => r.commit));
+});
+
+test("TC-MOB-019: Project order is the same on databases with different collations", { tag: ["@P2"] }, async ({ seed, api, noDemo }) => {
+  // The main app's database uses a language collation, the one without a demo project uses "C" (REQ-SEED-007).
+  const names = collationProjectNames();
+  for (const name of names) {
+    await seed.project(name);
+    await noDemo.project(name);
+  }
+
+  const ours = (projects: { name: string }[]) => projects.map((p) => p.name).filter((name) => names.includes(name));
+  const onLanguageCollation = ours(await api.projects());
+  const onC = ours(await noDemo.api.projects());
+
+  expect(onLanguageCollation).toHaveLength(names.length);
+  expect(onC).toEqual(onLanguageCollation);
 });

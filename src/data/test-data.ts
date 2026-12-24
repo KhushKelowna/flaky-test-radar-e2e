@@ -47,6 +47,47 @@ export const mixedCaseProjectNames = (): [string, string, string] => {
   return [`Zeta ${id}`, `alpha ${id}`, `Beta ${id}`];
 };
 
+/** The app's synthetic project, which the dashboard opens on when the URL names none (REQ-DASH-012). */
+export const DEMO_PROJECT_SLUG = "demo-shop";
+
+/** Names for TC-MOB-019, which databases with different collations would sort differently. */
+export const collationProjectNames = (): string[] => {
+  const id = shortId();
+  return ["Zeta", "alpha", "Beta", "shop two", "shop-one", "Shopping"].map((name) => `${name} ${id}`);
+};
+
+/** A project name that sorts before every name that starts with a letter. */
+export const earlyProjectName = (): string => `0 first ${shortId()}`;
+
+/**
+ * Names for TC-DASH-025 and 026: Beta and alpha, behind a number that gets smaller over time. So
+ * they sort before the projects of earlier runs on the same database.
+ */
+export const firstProjectNames = (): { beta: string; alpha: string } => {
+  const countdown = String(9_999_999_999_999 - Date.now()).padStart(13, "0");
+  return { beta: `${countdown} Beta`, alpha: `${countdown} alpha` };
+};
+
+const NUL = "\0";
+
+/** Text in reports and how the app must store it (TC-INGEST-058 to 063, 073, 074; REQ-INGEST-016). */
+export const REPORT_TEXT = {
+  decimal: { xml: "shows today&#39;s total", stored: "shows today's total" },
+  lineBreak: { xml: "expected 2&#10;got 3", stored: "expected 2\ngot 3" },
+  hexadecimal: { xml: "caf&#xE9; menu opens", stored: "café menu opens" },
+  escapedReference: { xml: "escapes &amp;#39; in titles", stored: "escapes &#39; in titles" },
+  referenceInJson: "escapes &#39; in titles",
+  nulInMessage: { sent: `expected 2${NUL} got 3`, stored: "expected 2 got 3" },
+  nulInTitle: { sent: `applies${NUL} coupon`, stored: "applies coupon" },
+  nulReference: { xml: "applies&#0; coupon", stored: "applies coupon" },
+} as const;
+
+/** `value` with a NUL character at the end (TC-INGEST-064). */
+export const withNul = (value: string): string => `${value}${NUL}`;
+
+/** 500 characters without a space, so it cannot wrap (TC-DASH-028). */
+export const unbrokenMessage = (): string => shortId().repeat(63).slice(0, 500);
+
 /** A token no project has, as named in TC-INGEST-003 (REQ-INGEST-001). */
 export const WRONG_TOKEN = "wrong-token-0000000000000000000000";
 

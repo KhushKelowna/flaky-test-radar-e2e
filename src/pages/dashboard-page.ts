@@ -86,6 +86,11 @@ export class DashboardPage {
     await this.title.waitFor();
   }
 
+  /** Project names offered by the filter, in order. */
+  async projectOptions(): Promise<string[]> {
+    return (await this.projectFilter.locator("option").allTextContents()).map((name) => name.trim());
+  }
+
   /** Branch names offered by the filter, without the "All branches" option. */
   async branchOptions(): Promise<string[]> {
     const values = await this.branchFilter.locator("option").evaluateAll((options) =>
