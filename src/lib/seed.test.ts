@@ -148,6 +148,13 @@ describe("playwrightJson", () => {
     });
   });
 
+  it("REQ-SEED-004: writes one result per project, failed only where asked", () => {
+    const report: unknown = JSON.parse(playwrightJson({ suite: "a.spec.ts", name: "b", projects: ["chromium", "firefox"], failsIn: ["firefox"] }));
+    expect(report).toMatchObject({
+      suites: [{ specs: [{ tests: [{ projectName: "chromium", results: [{ status: "passed" }] }, { projectName: "firefox", results: [{ status: "failed" }] }] }] }],
+    });
+  });
+
   it("REQ-SEED-004: writes a passed test when there is no message", () => {
     expect(playwrightJson({ suite: "a.spec.ts", name: "b" })).toContain('"status":"passed"');
   });

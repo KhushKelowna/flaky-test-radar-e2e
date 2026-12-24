@@ -65,6 +65,9 @@ The regression suite runs against a local copy of the app, so tests can create t
   own database with no demo project and the `C` collation. `.github/scripts/start-no-demo-app.sh`
   starts it and prints `NO_DEMO_BASE_URL` and `NO_DEMO_DATABASE_URL`. Without them such a test fails
   with a message saying so. It is never skipped.
+- **REQ-SEED-008:** A test that changes data other tests read, such as refreshing the demo project,
+  lives in `tests/last/` and runs as the project `demo-refresh`, after every other web test. It
+  refreshes with `RADAR_SEED_DEMO_CMD` (the app's `db:seed-demo` script), never against the live app.
 
 ## Automation PRs (`REQ-AUTO`)
 

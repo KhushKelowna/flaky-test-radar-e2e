@@ -58,12 +58,28 @@ export function rawJunitXml(test: { suite: string; xmlName: string; xmlMessage?:
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="seed" tests="1"><testcase classname="${escapeXml(test.suite)}" name="${test.xmlName}" time="0.1">${failure}</testcase></testsuite>\n`;
 }
 
-/** A Playwright JSON report with one test that ran once. With a message, it failed. */
-export function playwrightJson(test: { suite: string; name: string; message?: string }): string {
-  const result = test.message === undefined ? { status: "passed", duration: 100 } : { status: "failed", duration: 100, error: { message: test.message } };
-  return JSON.stringify({
-    suites: [{ title: test.suite, file: test.suite, specs: [{ title: test.name, tests: [{ projectName: "chromium", results: [result] }] }] }],
-  });
+/**
+ * A Playwright JSON report with one test. It ran once in each project, `chromium` only by default.
+ * It failed, with `message`, in the projects in `failsIn`: all of them when only a message is given.
+ */
+export function playwrightJson(test: {
+  suite: string;
+  name: string;
+  message?: string;
+  projects?: readonly string[];
+  failsIn?: readonly string[];
+}): string {
+  const { suite, name, message, projects = ["chromium"] } = test;
+  const failsIn = test.failsIn ?? (message === undefined ? [] : projects);
+  const tests = projects.map((projectName) => ({
+    projectName,
+    results: [
+      failsIn.includes(projectName)
+        ? { status: "failed", duration: 100, error: { message: message ?? "Assertion failed" } }
+        : { status: "passed", duration: 100 },
+    ],
+  }));
+  return JSON.stringify({ suites: [{ title: suite, file: suite, specs: [{ title: name, tests }] }] });
 }
 
 /**
