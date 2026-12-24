@@ -59,7 +59,12 @@ The regression suite runs against a local copy of the app, so tests can create t
   with the newest failed", "runs on these days") into runs, using the app's documented scoring
   rules (REQ-SCORE-001 to 012) so the expected value is known before the upload.
 - **REQ-SEED-006:** Before the suite runs against a local app, a baseline demo project is seeded so
-  the smoke tests find data, as they do on the live app.
+  the smoke tests find data, as they do on the live app. The app's own `db:seed-demo` adds the
+  project `demo-shop`, which the dashboard opens on.
+- **REQ-SEED-007:** Tests of what happens without a demo project use a second copy of the app, on its
+  own database with no demo project and the `C` collation. `.github/scripts/start-no-demo-app.sh`
+  starts it and prints `NO_DEMO_BASE_URL` and `NO_DEMO_DATABASE_URL`. Without them such a test fails
+  with a message saying so. It is never skipped.
 
 ## Automation PRs (`REQ-AUTO`)
 

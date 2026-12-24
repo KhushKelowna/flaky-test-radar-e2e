@@ -64,6 +64,43 @@ test("TC-DASH-010: Tests with Not enough data are left out of the top list", { t
   expect(rows.map((r) => r.name)).not.toContain(unscored.name);
 });
 
+test("TC-DASH-020: Test with 5 results but no repeated commit is left out of the top list", { tag: ["@P2"] }, async ({ seed, dashboard }) => {
+  const project = await seed.project();
+  const now = new Date();
+  const ids = seedIds();
+  const withScore = scored(2);
+  const unscored = { suite: suiteName(), name: testName() };
+  await project.upload(scoredTestsRuns([withScore], { commits: COMMITS, branch: "main", now, ids }));
+  await project.upload(historyRuns(unscored, ["passed", "passed", "passed", "passed", "failed"], { branch: "main", now, ids }));
+
+  await dashboard.goto({ project: project.slug });
+
+  expect((await dashboard.readRows()).map((r) => r.name)).toEqual([withScore.name]);
+});
+
+test("TC-DASH-021: Project where no test has a score explains what a score needs", { tag: ["@P2"] }, async ({ seed, dashboard }) => {
+  const project = await seed.project();
+  const unscored = { suite: suiteName(), name: testName() };
+  await project.upload(historyRuns(unscored, ["passed", "failed", "passed"], { branch: "main", now: new Date(), ids: seedIds() }));
+
+  await dashboard.goto({ project: project.slug });
+
+  await expect(dashboard.emptyFlaky).toContainText("No test has a flaky score yet");
+  await expect(dashboard.emptyFlaky).toContainText("at least 5 results");
+  await expect(dashboard.emptyFlaky).toContainText("a commit that ran more than once");
+  await expect(dashboard.rows).toHaveCount(0);
+});
+
+test("TC-DASH-022: Project whose only scored test has score 0 lists that test", { tag: ["@P2"] }, async ({ seed, dashboard }) => {
+  const project = await seed.project();
+  await project.upload(scoredTestsRuns([scored(0)], { commits: 5, branch: "main", now: new Date(), ids: seedIds() }));
+
+  await dashboard.goto({ project: project.slug });
+
+  expect((await dashboard.readRows()).map((r) => r.score)).toEqual(["0%"]);
+  await expect(dashboard.emptyFlaky).toHaveCount(0);
+});
+
 test("TC-DASH-016: Choosing a branch filter updates the list and the URL", { tag: ["@P2"] }, async ({ seed, dashboard, page }) => {
   const project = await seed.project();
   const now = new Date();

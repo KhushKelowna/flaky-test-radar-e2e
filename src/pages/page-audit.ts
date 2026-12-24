@@ -16,6 +16,20 @@ export interface InteractiveElement {
   method: string | null;
 }
 
+export interface ScrollArea {
+  /** The element's data-testid, or its tag and class when it has none. */
+  name: string;
+  /**
+   * The page itself lets Tab stop here: the area has a tabindex, or something inside it takes the
+   * focus. Chromium also stops at a scroll area without either, but not every browser does.
+   */
+  tabStop: boolean;
+  /** Tab moved the focus to the area or to something inside it. */
+  reached: boolean;
+  /** How far the right arrow key scrolled it, in pixels. */
+  scrolledBy: number;
+}
+
 const INTERACTIVE = "a, button, input, select, textarea, form, [role=button], [role=link], [role=tab], [role=checkbox]";
 
 /**
@@ -60,6 +74,51 @@ export class PageAudit {
       .locator("[data-testid]")
       .evaluateAll((elements) => elements.filter((e) => e.checkVisibility()).map((e) => e.getAttribute("data-testid") ?? ""));
     return [...new Set(ids)];
+  }
+
+  async setWidth(width: number): Promise<void> {
+    await this.page.setViewportSize({ width, height: 800 });
+  }
+
+  /**
+   * Every visible area that scrolls sideways, and what the keyboard can do with it (REQ-DASH-010).
+   * Tabs through the whole page once, and presses the right arrow key the first time the focus is in
+   * an area.
+   */
+  async sidewaysScrollAreas(): Promise<ScrollArea[]> {
+    const marker = "data-e2e-scroll-area";
+    const found = await this.page.locator("body *").evaluateAll((elements, [attribute, interactive]) => {
+      const areas = elements.filter(
+        (e) => e.checkVisibility() && e.scrollWidth > e.clientWidth && ["auto", "scroll"].includes(getComputedStyle(e).overflowX),
+      );
+      areas.forEach((area, index) => area.setAttribute(attribute, String(index)));
+      return areas.map((area) => ({
+        name: area.getAttribute("data-testid") ?? `${area.tagName.toLowerCase()}.${area.className}`,
+        tabStop: area.getAttribute("tabindex") === "0" || area.querySelector(`${interactive}, [tabindex="0"]`) !== null,
+      }));
+    }, [marker, INTERACTIVE] as const);
+    const areas = found.map((area): ScrollArea => ({ ...area, reached: false, scrolledBy: 0 }));
+    const stops = await this.page.locator(`${INTERACTIVE}, [tabindex="0"], [${marker}]`).count();
+
+    for (let stop = 0; stop < stops; stop += 1) {
+      await this.page.keyboard.press("Tab");
+      const index = await this.page.evaluate(
+        (attribute) => document.activeElement?.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null,
+        marker,
+      );
+      const area = index === null ? undefined : areas[Number(index)];
+      if (!area || area.reached) continue;
+      area.reached = true;
+      const element = this.page.locator(`[${marker}="${index}"]`);
+      const before = await element.evaluate((e) => e.scrollLeft);
+      await this.page.keyboard.press("ArrowRight");
+      // Scrolling is animated, so wait until it starts. If it never does, scrolledBy stays 0.
+      await this.page
+        .waitForFunction(([selector, left]) => (document.querySelector(selector)?.scrollLeft ?? 0) > left, [`[${marker}="${index}"]`, before] as const, { timeout: 2_000 })
+        .catch(() => undefined);
+      area.scrolledBy = (await element.evaluate((e) => e.scrollLeft)) - before;
+    }
+    return areas;
   }
 
   /**

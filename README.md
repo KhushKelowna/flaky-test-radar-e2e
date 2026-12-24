@@ -140,7 +140,9 @@ docker run -d --name radar-db -p 5432:5432 -e POSTGRES_USER=radar -e POSTGRES_PA
 git clone https://github.com/KhushKelowna/flaky-test-radar .app
 git -C .app checkout "$(node -p 'require("./app-under-test.json").commit')"
 export DATABASE_URL=postgresql://radar:radar@localhost:5432/radar_e2e
-(cd .app && npm ci && npm run db:deploy && npm run build && npm start -- -p 3000 &)
+(cd .app && npm ci && npm run db:deploy && npm run db:seed-demo && npm run build && npm start -- -p 3000 &)
+# When the app answers on port 3000, start a second copy without a demo project on port 3001:
+export $(.github/scripts/start-no-demo-app.sh | grep '^NO_DEMO_')
 
 BASE_URL=http://localhost:3000 RADAR_REGISTER_CMD="npm --prefix .app run -s project:register --" npx playwright test
 ```
@@ -155,6 +157,12 @@ in [flaky-test-radar#13](https://github.com/KhushKelowna/flaky-test-radar/pull/1
 | TC-DASH-010 | Tests with "Not enough data" took places in the top 10 list |
 | TC-GEN-005 | The dashboard's home link had no `data-testid` |
 | TC-MOB-009 | Project order depended on the database collation (`alpha` after `Zeta`) |
+
+A later run, for requirements the app gained since, found one more:
+
+| Test case | Defect |
+| --- | --- |
+| TC-DASH-028 | A long failure message scrolls sideways, but only Chromium's own behaviour let the keyboard reach it |
 
 ## How this was built with Claude Code
 
@@ -200,6 +208,7 @@ CI and a human. The mistakes worth knowing about:
 | Wrote a guardrail regex for hard-coded test data | It also blocked `Array(49).fill("passed")`, which is not test data | A lookbehind, with tests written first |
 | Counted the page's interactive elements for TC-GEN-006 | Next.js keeps the previous route's DOM hidden, so hidden elements were counted twice | Count only visible elements |
 | Checked test tags from Playwright's JSON report | The JSON reporter drops the `@` from tags, so every tag looked wrong | Restore the `@` when reading the report |
+| Pressed Tab in Chromium to check that a scrolling box can be reached | The test passed on an app version without the fix, because Chromium makes such boxes reachable by itself. Found by running the new tests against that old version | The test also requires a tab stop in the page itself, and then found a real defect |
 | Took the first regression failures for test bugs | Three were real app defects ("Bugs the suite found") | Fixed in the app, and the pin moved to the fix |
 | Pushed a CLAUDE.md fix after the PR had already merged | The fix missed the merge | A follow-up PR (#3). Now: never push to a merged branch |
 | Made the heal demo a real rename on the live app | Every open PR's smoke check went red until the heal PR merged | Expected for the demo, but in a real team the rename and the e2e change ship together |

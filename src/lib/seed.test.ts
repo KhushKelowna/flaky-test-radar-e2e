@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyRuns, historyRuns, junitXml, scoredTestsRuns, utcDay, type SeedIds } from "./seed.ts";
+import { dailyRuns, historyRuns, junitXml, playwrightJson, rawJunitXml, scoredTestsRuns, utcDay, type SeedIds } from "./seed.ts";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
 
@@ -125,5 +125,30 @@ describe("dailyRuns", () => {
   it("REQ-SEED-005: names each result uniquely within the run", () => {
     const runs = dailyRuns([{ daysAgo: 0, passed: 3 }], { suite: "d", branch: "main", now: NOW, ids: ids() });
     expect(new Set(runs[0]?.results.map((r) => r.name)).size).toBe(3);
+  });
+});
+
+describe("rawJunitXml", () => {
+  it("REQ-SEED-004: keeps character references as given, and escapes the suite", () => {
+    const xml = rawJunitXml({ suite: "a&b", xmlName: "it&#39;s", xmlMessage: "one&#10;two" });
+    expect(xml).toContain('classname="a&amp;b" name="it&#39;s"');
+    expect(xml).toContain('<failure message="one&#10;two"/>');
+  });
+
+  it("REQ-SEED-004: writes a passed test when there is no message", () => {
+    expect(rawJunitXml({ suite: "a", xmlName: "b" })).not.toContain("<failure");
+  });
+});
+
+describe("playwrightJson", () => {
+  it("REQ-SEED-004: writes a failed test with its message, NUL characters included", () => {
+    const report: unknown = JSON.parse(playwrightJson({ suite: "a.spec.ts", name: "b", message: "x\0y" }));
+    expect(report).toMatchObject({
+      suites: [{ file: "a.spec.ts", specs: [{ title: "b", tests: [{ results: [{ status: "failed", error: { message: "x\0y" } }] }] }] }],
+    });
+  });
+
+  it("REQ-SEED-004: writes a passed test when there is no message", () => {
+    expect(playwrightJson({ suite: "a.spec.ts", name: "b" })).toContain('"status":"passed"');
   });
 });

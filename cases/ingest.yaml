@@ -1157,3 +1157,340 @@ cases:
     review:
       status: draft
       notes: "test-reviewer: added; the designer covered no header, a wrong token and a wrong scheme, but not an empty token."
+
+  # REQ-INGEST-016: text is stored as the test tool wrote it
+  - id: TC-INGEST-058
+    title: "JUnit test name with a decimal character reference is stored decoded"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "XML character references such as `&#39;` and `&#10;` are decoded"
+    technique: happy-path
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload a JUnit report whose test name is `testData.xmlName`"
+      - "Read the project's tests"
+    expected:
+      - "The test's name is `testData.storedName`"
+    testData:
+      xmlName: "shows today&#39;s total"
+      storedName: "shows today's total"
+    confidence:
+      score: 100
+      rationale: "The reference and its decoding are stated exactly."
+  - id: TC-INGEST-059
+    title: "JUnit failure message with a line break reference is stored with a line break"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "XML character references such as `&#39;` and `&#10;` are decoded"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload a JUnit report with a failure whose message is `testData.xmlMessage`"
+      - "Read the test's latest failure"
+    expected:
+      - "The message is `testData.storedMessage`, on two lines"
+    testData:
+      xmlMessage: "expected 2&#10;got 3"
+      storedMessage: "expected 2\ngot 3"
+    confidence:
+      score: 100
+      rationale: "The reference and its decoding are stated exactly."
+  - id: TC-INGEST-060
+    title: "JUnit test name with a hexadecimal character reference is stored decoded"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "XML character references such as"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload a JUnit report whose test name is `testData.xmlName`"
+      - "Read the project's tests"
+    expected:
+      - "The test's name is `testData.storedName`"
+    testData:
+      xmlName: "caf&#xE9; menu opens"
+      storedName: "café menu opens"
+    confidence:
+      score: 90
+      rationale: "-10 the spec's examples are both decimal; that \"such as\" includes the hexadecimal form is inferred."
+  - id: TC-INGEST-061
+    title: "JUnit test name that shows a character reference as text is decoded only once"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "Text is stored as the test tool wrote it"
+    technique: boundary-value
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload a JUnit report whose test name is `testData.xmlName`"
+      - "Read the project's tests"
+    expected:
+      - "The test's name is `testData.storedName`"
+    testData:
+      xmlName: "escapes &amp;#39; in titles"
+      storedName: "escapes &#39; in titles"
+    confidence:
+      score: 95
+      rationale: "-5 decoding once is how XML works and what \"as the test tool wrote it\" requires, but it is not spelled out."
+  - id: TC-INGEST-062
+    title: "Playwright test title that contains a character reference is stored unchanged"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "Text is stored as the test tool wrote it"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: medium
+    steps:
+      - "Upload a Playwright report with a test titled `testData.title`"
+      - "Read the project's tests"
+    expected:
+      - "The test's name is `testData.title`"
+    testData:
+      title: "escapes &#39; in titles"
+    confidence:
+      score: 95
+      rationale: "-5 only XML references are decoded, so JSON text stays as it is; the spec does not say this for JSON."
+  - id: TC-INGEST-063
+    title: "Playwright error message with a NUL character is stored without it"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "NUL characters, which the database cannot store, are removed"
+      - requirement: REQ-INGEST-008
+        quote: "A successful upload returns HTTP 201"
+    technique: negative
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "Upload a Playwright report with a failed test whose error message has a NUL character between `expected 2` and ` got 3`"
+      - "Read the test's latest failure"
+    expected:
+      - "The upload returns 201"
+      - "The message is `expected 2 got 3`"
+    confidence:
+      score: 100
+      rationale: "Removal is stated exactly, and a removed character cannot make the upload fail."
+  - id: TC-INGEST-064
+    title: "NUL character in any query parameter returns 400 and nothing is stored"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "A NUL in a query parameter returns HTTP 400"
+    technique: decision-table
+    level: api
+    priority: P1
+    risk: high
+    steps:
+      - "For each parameter in `testData.parameters`, upload a valid JUnit report with a NUL character (`%00`) added to that parameter only"
+    expected:
+      - "Every response status is 400"
+      - "No run is stored for the project"
+    testData:
+      parameters:
+        - "commit"
+        - "branch"
+        - "runUrl"
+        - "startedAt"
+    confidence:
+      score: 90
+      rationale: "-10 that nothing is stored comes from REQ-INGEST-004, which is about files, not parameters."
+
+  # REQ-INGEST-017: JUnit duration
+  - id: TC-INGEST-065
+    title: "JUnit time as a plain number of seconds is stored in milliseconds"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "is in seconds and is stored in whole milliseconds"
+    technique: happy-path
+    level: unit
+    priority: P2
+    risk: high
+    steps:
+      - "Parse a JUnit report with a testcase whose time is `1234.567`"
+    expected:
+      - "The result's duration is 1,234,567 ms"
+    confidence:
+      score: 100
+      rationale: "The format, the unit and the example value are stated exactly."
+  - id: TC-INGEST-066
+    title: "JUnit time finer than a millisecond is stored in whole milliseconds"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "stored in whole milliseconds"
+    technique: boundary-value
+    level: unit
+    priority: P3
+    risk: medium
+    steps:
+      - "Parse a JUnit report with a testcase whose time is `0.1234`"
+    expected:
+      - "The result's duration is 123 ms"
+    confidence:
+      score: 95
+      rationale: "-5 rounding is not specified; 0.1234 gives 123 whether it is rounded or cut off."
+  - id: TC-INGEST-067
+    title: "JUnit time of 0 is stored as a duration of 0 ms"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "a negative or missing time, is stored as no duration"
+    technique: boundary-value
+    level: unit
+    priority: P2
+    risk: medium
+    steps:
+      - "Parse a JUnit report with a testcase whose time is `0`"
+    expected:
+      - "The result's duration is 0 ms"
+      - "The result is not stored as having no duration"
+    confidence:
+      score: 95
+      rationale: "-5 zero is a plain number and not negative, but the spec does not mention it."
+  - id: TC-INGEST-068
+    title: "JUnit time with thousands commas before a decimal point is read as one number"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "have thousands commas before a decimal point"
+    technique: equivalence-partitioning
+    level: unit
+    priority: P1
+    risk: high
+    steps:
+      - "Parse a JUnit report with one testcase per time in `testData.milliseconds`"
+    expected:
+      - "Each result's duration matches its value in `testData.milliseconds`"
+    testData:
+      milliseconds:
+        "1,234.567": 1234567
+        "1,234,567.5": 1234567500
+    confidence:
+      score: 100
+      rationale: "The format is stated exactly, and \"commas\" covers more than one."
+  - id: TC-INGEST-069
+    title: "JUnit time of 1,234 without a decimal point is stored as no duration"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "That includes `1,234`, which could mean 1,234 seconds or 1.234"
+      - requirement: REQ-INGEST-011
+        quote: "a `<skipped>` child means `skipped`, otherwise `passed`"
+    technique: boundary-value
+    level: unit
+    priority: P1
+    risk: high
+    steps:
+      - "Parse a JUnit report with a testcase whose time is `1,234`"
+    expected:
+      - "The result has no duration"
+      - "The result's outcome is still passed"
+    confidence:
+      score: 100
+      rationale: "The exact text and its outcome are stated."
+  - id: TC-INGEST-070
+    title: "JUnit time that is negative is stored as no duration"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "or a negative or missing time, is stored as no duration"
+    technique: boundary-value
+    level: unit
+    priority: P2
+    risk: medium
+    steps:
+      - "Parse a JUnit report with a testcase whose time is `-0.001`"
+    expected:
+      - "The result has no duration"
+    confidence:
+      score: 100
+      rationale: "Stated exactly."
+  - id: TC-INGEST-071
+    title: "JUnit testcase without a time is stored as no duration"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "or a negative or missing time, is stored as no duration"
+    technique: negative
+    level: unit
+    priority: P2
+    risk: medium
+    steps:
+      - "Parse a JUnit report with a testcase that has no `time` attribute"
+    expected:
+      - "The result has no duration"
+    confidence:
+      score: 100
+      rationale: "Stated exactly."
+  - id: TC-INGEST-072
+    title: "JUnit time in any other format is stored as no duration"
+    traces:
+      - requirement: REQ-INGEST-017
+        quote: "Any other text, or a negative or missing time, is stored as no duration"
+    technique: negative
+    level: unit
+    priority: P2
+    risk: high
+    steps:
+      - "Parse a JUnit report with one testcase per text in `testData.times`"
+    expected:
+      - "No result has a duration"
+    testData:
+      times:
+        - "fast"
+        - ""
+        - "1.5s"
+        - "1.234,567"
+        - "12,34.5"
+    confidence:
+      score: 95
+      rationale: "-5 that commas in the wrong place (12,34.5) are not thousands commas is inferred."
+
+  # Added by test-reviewer
+  - id: TC-INGEST-073
+    title: "Playwright test title with a NUL character is stored without it"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "NUL characters, which the database cannot store, are removed"
+    technique: equivalence-partitioning
+    level: api
+    priority: P2
+    risk: high
+    steps:
+      - "Upload a Playwright report with a test title that has a NUL character between `applies` and ` coupon`"
+      - "Read the project's tests"
+    expected:
+      - "The test's name is `applies coupon`"
+    confidence:
+      score: 100
+      rationale: "\"Text\" covers names as well as messages, and removal is stated exactly."
+    review:
+      status: draft
+      notes: "test-reviewer: added; TC-INGEST-063 covers a message, but a test's name is also its identity (REQ-INGEST-010)."
+  - id: TC-INGEST-074
+    title: "JUnit character reference to NUL is removed from the stored test name"
+    traces:
+      - requirement: REQ-INGEST-016
+        quote: "NUL characters, which the database cannot store, are removed"
+    technique: error-guessing
+    level: api
+    priority: P3
+    risk: medium
+    steps:
+      - "Upload a JUnit report whose test name is `testData.xmlName`"
+      - "Read the project's tests"
+    expected:
+      - "The upload returns 201"
+      - "The test's name is `testData.storedName`"
+    testData:
+      xmlName: "applies&#0; coupon"
+      storedName: "applies coupon"
+    assumptions:
+      - "The report is accepted, although `&#0;` is not allowed in XML and REQ-INGEST-004 rejects invalid files."
+    confidence:
+      score: 75
+      rationale: "-15 assumes the report is not rejected as invalid; -10 REQ-INGEST-004 and REQ-INGEST-016 interact and the spec does not say which wins."
+    review:
+      status: draft
+      notes: "test-reviewer: added; the one place where decoding and NUL removal meet. Is a report with `&#0;` accepted or invalid?"

@@ -50,6 +50,23 @@ export function junitXml(results: readonly SeedResult[]): string {
 }
 
 /**
+ * A JUnit report with one test, whose name and failure message are XML as given, not escaped. For
+ * checks of how the app reads character references (REQ-INGEST-016).
+ */
+export function rawJunitXml(test: { suite: string; xmlName: string; xmlMessage?: string }): string {
+  const failure = test.xmlMessage === undefined ? "" : `<failure message="${test.xmlMessage}"/>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="seed" tests="1"><testcase classname="${escapeXml(test.suite)}" name="${test.xmlName}" time="0.1">${failure}</testcase></testsuite>\n`;
+}
+
+/** A Playwright JSON report with one test that ran once. With a message, it failed. */
+export function playwrightJson(test: { suite: string; name: string; message?: string }): string {
+  const result = test.message === undefined ? { status: "passed", duration: 100 } : { status: "failed", duration: 100, error: { message: test.message } };
+  return JSON.stringify({
+    suites: [{ title: test.suite, file: test.suite, specs: [{ title: test.name, tests: [{ projectName: "chromium", results: [result] }] }] }],
+  });
+}
+
+/**
  * A time `daysAgo` calendar days before `now`, at `hhmm` UTC. A time that would be in the future
  * (today, later than now) becomes one minute before now, because the app ignores future runs.
  */

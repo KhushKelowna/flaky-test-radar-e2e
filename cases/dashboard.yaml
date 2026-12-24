@@ -370,3 +370,245 @@ cases:
     confidence:
       score: 90
       rationale: -10 the checking tool is not specified; automated checks miss some cases.
+
+  # REQ-DASH-009: tests without a score
+  - id: TC-DASH-020
+    title: "Test with 5 results but no repeated commit is left out of the top list"
+    traces:
+      - requirement: REQ-DASH-009
+        quote: "Tests without a score (\"Not enough data\") are left out of the top list"
+    technique: equivalence-partitioning
+    level: ui
+    priority: P2
+    risk: high
+    steps:
+      - "Seed 1 test that has a score"
+      - "Seed 1 test with 5 results, each on its own commit, the newest one failed"
+      - "Open the home page"
+    expected:
+      - "The list has 1 row, for the test that has a score"
+      - "The test without a score is not listed"
+    confidence:
+      score: 100
+      rationale: "REQ-DASH-009 states the outcome, and REQ-SCORE-010 states that this test has no score."
+  - id: TC-DASH-021
+    title: "Project where no test has a score explains what a score needs"
+    traces:
+      - requirement: REQ-DASH-009
+        quote: "If no test has a score yet, the list area says so and explains what a score needs"
+    technique: decision-table
+    level: ui
+    priority: P2
+    risk: medium
+    steps:
+      - "Seed a project with 1 test that has 3 results"
+      - "Open the home page filtered to that project"
+    expected:
+      - "The list area says that no test has a score yet"
+      - "The list area says a score needs at least 5 results"
+      - "The list area says a score needs a commit that ran more than once"
+      - "No test is listed"
+    confidence:
+      score: 85
+      rationale: "-10 the exact text is not specified; -5 \"explains\" is vague, so the two needs are taken from REQ-SCORE-002 and REQ-SCORE-010."
+  - id: TC-DASH-022
+    title: "Project whose only scored test has score 0 lists that test"
+    traces:
+      - requirement: REQ-DASH-009
+        quote: "If no test has a score yet"
+    technique: boundary-value
+    level: ui
+    priority: P2
+    risk: high
+    steps:
+      - "Seed a project with 1 test that passes twice on each of 5 commits"
+      - "Open the home page filtered to that project"
+    expected:
+      - "The list has 1 row, with score 0%"
+      - "The no-score message is not shown"
+    confidence:
+      score: 95
+      rationale: "-5 that a score of 0 counts as a score follows from REQ-SCORE-008 (0 is Stable), not from this line."
+
+  # REQ-DASH-012: which project the dashboard opens on
+  - id: TC-DASH-023
+    title: "Dashboard with no project in the URL opens on the demo project"
+    traces:
+      - requirement: REQ-DASH-012
+        quote: "When the URL names no project, or one that does not exist, the dashboard opens on the demo project (`demo-shop`)"
+    technique: decision-table
+    level: ui
+    priority: P2
+    risk: medium
+    preconditions:
+      - "The project `demo-shop` exists and has results"
+      - "Another project exists whose name sorts before the demo project's name"
+    steps:
+      - "Open the home page with no project in the URL"
+    expected:
+      - "The project filter shows `demo-shop`"
+      - "The top list shows tests of `demo-shop`"
+    confidence:
+      score: 100
+      rationale: "Condition and project are stated exactly."
+  - id: TC-DASH-024
+    title: "Dashboard with an unknown project in the URL opens on the demo project"
+    traces:
+      - requirement: REQ-DASH-012
+        quote: "or one that does not exist, the dashboard opens on the demo project"
+    technique: decision-table
+    level: ui
+    priority: P2
+    risk: medium
+    preconditions:
+      - "The project `demo-shop` exists and has results"
+      - "Another project exists whose name sorts before the demo project's name"
+    steps:
+      - "Open the home page with a project in the URL that does not exist"
+    expected:
+      - "The project filter shows `demo-shop`"
+      - "The top list shows tests of `demo-shop`"
+    confidence:
+      score: 100
+      rationale: "Condition and project are stated exactly."
+  - id: TC-DASH-025
+    title: "Dashboard with no project in the URL and no demo project opens on the first by name"
+    traces:
+      - requirement: REQ-DASH-012
+        quote: "Without a demo project it opens on the first project by name"
+    technique: decision-table
+    level: ui
+    priority: P2
+    risk: medium
+    preconditions:
+      - "No project `demo-shop` exists"
+    steps:
+      - "Create projects named Beta and then alpha"
+      - "Open the home page with no project in the URL"
+    expected:
+      - "The project filter shows alpha"
+    confidence:
+      score: 90
+      rationale: "-10 which name is first depends on REQ-MOB-009 (upper and lower case are ignored), which this line does not mention."
+  - id: TC-DASH-026
+    title: "Dashboard with an unknown project and no demo project opens on the first by name"
+    traces:
+      - requirement: REQ-DASH-012
+        quote: "Without a demo project it opens on the first project by name"
+    technique: decision-table
+    level: ui
+    priority: P3
+    risk: medium
+    preconditions:
+      - "No project `demo-shop` exists"
+    steps:
+      - "Create projects named Beta and then alpha"
+      - "Open the home page with a project in the URL that does not exist"
+    expected:
+      - "The project filter shows alpha"
+    confidence:
+      score: 90
+      rationale: "-10 which name is first depends on REQ-MOB-009 (upper and lower case are ignored), which this line does not mention."
+
+  # REQ-DASH-010: keyboard scrolling
+  - id: TC-DASH-027
+    title: "Home page areas that scroll sideways can be scrolled with the keyboard"
+    traces:
+      - requirement: REQ-DASH-010
+        quote: "An area that scrolls sideways can be reached and scrolled with the keyboard"
+    technique: happy-path
+    level: ui
+    priority: P2
+    risk: medium
+    steps:
+      - "Open the home page of a project with scored tests in a window `testData.windowWidth` pixels wide"
+      - "Find every area whose content is wider than the area"
+      - "Press Tab until the focus is on each of these areas or inside it, then press the right arrow key"
+    expected:
+      - "At least one area scrolls sideways at this width"
+      - "Tab reaches every such area"
+      - "Every such area scrolls to the right"
+    testData:
+      windowWidth: 320
+    confidence:
+      score: 80
+      rationale: "-10 the spec does not name the areas or the window width; -10 the keys (Tab, right arrow) are inferred."
+  - id: TC-DASH-028
+    title: "Test detail page areas that scroll sideways can be scrolled with the keyboard"
+    traces:
+      - requirement: REQ-DASH-010
+        quote: "An area that scrolls sideways can be reached and scrolled with the keyboard"
+    technique: happy-path
+    level: ui
+    priority: P2
+    risk: medium
+    steps:
+      - "Seed a test with 50 results and a failure message of 500 characters with no spaces"
+      - "Open its detail page in a window `testData.windowWidth` pixels wide"
+      - "Find every area whose content is wider than the area"
+      - "Press Tab until the focus is on each of these areas or inside it, then press the right arrow key"
+    expected:
+      - "Tab reaches every area that scrolls sideways"
+      - "Every area that scrolls sideways scrolls to the right"
+    testData:
+      windowWidth: 320
+    confidence:
+      score: 80
+      rationale: "-10 the spec does not name the areas or the window width; -10 the keys (Tab, right arrow) are inferred."
+
+  # REQ-DASH-011: the pull request gate
+  - id: TC-DASH-029
+    title: "Pull request that adds a detectable accessibility problem fails the gate"
+    traces:
+      - requirement: REQ-DASH-011
+        quote: "A pull request must not add an accessibility problem that automated checks can detect"
+    technique: negative
+    level: e2e
+    priority: P2
+    risk: medium
+    steps:
+      - "Open a pull request on the app that removes the label of the project filter"
+      - "Wait for the accessibility and performance gate to finish"
+    expected:
+      - "The gate's check fails"
+      - "The gate's report names the added problem"
+    confidence:
+      score: 90
+      rationale: "-10 how the gate reports a problem is defined in a11y-perf-gates, not in this spec."
+  - id: TC-DASH-030
+    title: "Pull request that makes a page slower than the gate allows fails the gate"
+    traces:
+      - requirement: REQ-DASH-011
+        quote: "or make a page slower"
+    technique: negative
+    level: e2e
+    priority: P2
+    risk: medium
+    steps:
+      - "Open a pull request on the app that delays the home page by more than the gate's limit"
+      - "Wait for the accessibility and performance gate to finish"
+    expected:
+      - "The gate's check fails"
+      - "The gate's report names the slower page"
+    confidence:
+      score: 90
+      rationale: "-10 the limit is defined in a11y-perf-gates, not in this spec."
+  - id: TC-DASH-031
+    title: "Pull request on a page with an existing accessibility problem passes if it adds none"
+    traces:
+      - requirement: REQ-DASH-011
+        quote: "must not add an accessibility problem"
+    technique: decision-table
+    level: e2e
+    priority: P3
+    risk: medium
+    preconditions:
+      - "The main branch of the app already has 1 accessibility problem that automated checks detect"
+    steps:
+      - "Open a pull request on the app that changes only a comment"
+      - "Wait for the accessibility and performance gate to finish"
+    expected:
+      - "The gate's check passes"
+    confidence:
+      score: 90
+      rationale: "-10 that an existing problem does not count is inferred from the word \"add\"."

@@ -100,6 +100,7 @@ jobs:
             playwright-report/
             reports/
             app.log
+            app-no-demo.log
           retention-days: 14
       # REQ-CI-005: let the radar track this suite's own flakiness.
       - name: Upload results to Flaky Test Radar

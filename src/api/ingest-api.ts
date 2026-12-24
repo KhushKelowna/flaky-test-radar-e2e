@@ -25,6 +25,14 @@ export class IngestApi {
     });
   }
 
+  /** Posts a report exactly as given with the given query, and returns the raw response. */
+  async reportResponse(body: string, contentType: string, query: Readonly<Record<string, string>>): Promise<APIResponse> {
+    return this.request.post(`/api/runs?${new URLSearchParams(query).toString()}`, {
+      headers: { authorization: `Bearer ${this.token}`, "content-type": contentType },
+      data: Buffer.from(body, "utf8"),
+    });
+  }
+
   async upload(run: SeedRun): Promise<string> {
     const response = await this.uploadResponse(run);
     if (response.status() !== 201) {
