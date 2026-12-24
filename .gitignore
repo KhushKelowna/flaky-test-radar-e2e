@@ -6,3 +6,5 @@ reports/
 coverage/
 .env
 .app/
+app-no-demo.log
+app.log

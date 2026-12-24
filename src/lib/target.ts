@@ -19,6 +19,14 @@ export function seedingProblem(baseURL: string | undefined, registerCommand: str
   return null;
 }
 
+/** Returns why the copy of the app without a demo project cannot be used, or null when it can (REQ-SEED-007). */
+export function noDemoProblem(baseURL: string | undefined, databaseUrl: string | undefined, registerCommand: string | undefined): string | null {
+  if (!baseURL?.trim() || !databaseUrl?.trim()) {
+    return "NO_DEMO_BASE_URL and NO_DEMO_DATABASE_URL are not set, so this test has no app without a demo project. Run .github/scripts/start-no-demo-app.sh as described in the README (\"Run the regression suite\").";
+  }
+  return seedingProblem(baseURL, registerCommand);
+}
+
 /** A project slug the app accepts (a-z, 0-9, -), from a label such as a test case ID. */
 export function projectSlug(label: string, suffix: string): string {
   return `${label}-${suffix}`

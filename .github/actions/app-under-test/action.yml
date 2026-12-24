@@ -2,6 +2,7 @@ name: App under test
 description: >
   Builds Flaky Test Radar at the commit pinned in app-under-test.json and starts it on port 3000.
   Needs DATABASE_URL pointing at an empty Postgres database. The checkout goes to .app/.
+  A second copy without a demo project runs on port 3001 (REQ-SEED-007).
 runs:
   using: composite
   steps:
@@ -23,6 +24,7 @@ runs:
       run: |
         npm ci
         npm run db:deploy
+        npm run db:seed-demo
         npm run build
     - name: Start the app
       shell: bash
@@ -35,3 +37,6 @@ runs:
         done
         cat ../app.log
         exit 1
+    - name: Start a second copy without a demo project
+      shell: bash
+      run: .github/scripts/start-no-demo-app.sh
