@@ -1,0 +1,26 @@
+# Runs the read-only smoke tests against the live app in Azure Pipelines.
+trigger: none # only runs when someone starts it
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+# Keep this version the same as @playwright/test in package.json.
+container: mcr.microsoft.com/playwright:v1.66.0-noble
+
+variables:
+  BASE_URL: https://flaky-test-radar.vercel.app
+  CI: "true" # GitHub Actions sets this itself, Azure Pipelines does not
+
+steps:
+  - checkout: self
+  - script: npm ci
+    displayName: Install packages
+  - script: npx playwright test --grep @smoke
+    displayName: Smoke tests
+  - task: PublishTestResults@2
+    displayName: Publish test results
+    condition: succeededOrFailed() # publish even when a test fails
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: reports/junit.xml
